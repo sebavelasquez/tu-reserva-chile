@@ -9,34 +9,28 @@
 <main id="main">
   <section class="hero hero--page" data-hero>
     <div class="hero__media" data-hero-media>
-      <img src="/media/2c6bd9_e339fa87e8434cc48411f9fe749b03a2.webp" alt="" fetchpriority="high">
+      {{{contactHeroImage}}}
       <div class="hero__shade"></div>
     </div>
     <div class="hero__content" data-hero-content>
       <p class="eyebrow eyebrow--light hero-anim">Contacto</p>
-      <h1 class="hero__title hero-anim">Conversemos sobre<br>tu <em>escapada</em></h1>
-      <p class="hero__lead hero-anim">Respondo personalmente. La forma más rápida es WhatsApp.</p>
+      <h1 class="hero__title hero-anim">Conversemos</h1>
+      <p class="hero__lead hero-anim">Escríbenos y te responderemos lo antes posible.</p>
     </div>
   </section>
 
   <section class="section">
     <div class="container location__grid">
       <div>
-        <p class="eyebrow" data-reveal>Escríbeme</p>
-        <h2 class="display" data-reveal>Estoy para ayudarte</h2>
-        <ul class="facts facts--stack" data-reveal>
-          <li><span>WhatsApp</span><strong><a href="https://wa.me/56973582671" target="_blank" rel="noopener">+56 9 7358 2671</a></strong></li>
-          <li><span>Email</span><strong><a href="mailto:cabanasconguillio@gmail.com">cabanasconguillio@gmail.com</a></strong></li>
-          <li><span>Instagram</span><strong><a href="https://www.instagram.com/cabanasconguillio/" target="_blank" rel="noopener">@cabanasconguillio</a></strong></li>
-        </ul>
-        <p data-reveal><strong>Dirección:</strong> Ruta Melipeuco – Conguillío Km 4, Melipeuco, Región de La Araucanía.</p>
-        <div class="map-frame" data-reveal>
-          <iframe title="Mapa de Cabañas Conguillío" src="https://www.google.com/maps?q=Caba%C3%B1as+Conguillio,+Melipeuco&amp;z=11&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-        </div>
+        <p class="eyebrow" data-reveal>{{siteName}}</p>
+        <h2 class="display" data-reveal>Estamos para ayudarte</h2>
+        <ul class="facts facts--stack" data-reveal>{{{contactFacts}}}</ul>
+        <p data-reveal>{{address}}</p>
+        {{{mapFrame}}}
       </div>
       <form class="panel" data-contact novalidate data-reveal>
-        <h2 class="panel__title">Envíame un mensaje</h2>
-        <p class="panel__sub">Te responderé lo antes posible.</p>
+        <h2 class="panel__title">Envíanos un mensaje</h2>
+        <p class="panel__sub">Te responderemos lo antes posible.</p>
         <div class="form-grid">
           <div class="field full"><label for="c-name">Nombre</label><input id="c-name" name="name" required maxlength="100" autocomplete="name"></div>
           <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required maxlength="150" autocomplete="email"></div>

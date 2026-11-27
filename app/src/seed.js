@@ -5,6 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { db, tx } = require('./db');
 const { currentTenant } = require('./tenancy');
+const { saveContent } = require('./content');
 
 const DEFAULT_SETTINGS = {
   hold_minutes: '25',
@@ -42,6 +43,10 @@ function seed() {
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
       (data.extras || []).forEach((e) => ie.run(e.name, e.description, e.price, e.compare_price, e.pricing, e.max_qty, e.min_nights, e.is_promo, e.active, e.sort, e.image));
     });
+  }
+  if (data.content && !db.prepare("SELECT 1 FROM content WHERE key = 'site'").get()) {
+    const r = saveContent(data.content);
+    if (r.error) console.error(`[seed] contenido inválido de ${tenant.slug}:`, r.error);
   }
   const setIns = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries({ ...DEFAULT_SETTINGS, ...(data.settings || {}) })) setIns.run(k, String(v));

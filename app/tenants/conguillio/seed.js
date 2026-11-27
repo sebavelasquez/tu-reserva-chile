@@ -116,4 +116,14 @@ const SETTINGS = {
   booking_note: 'Niños menores de 4 años que duermen con sus padres no pagan (no se ingresan en la reserva). Desde los 4 años se ingresan como adultos.',
 };
 
-module.exports = { cabins: CABINS, extras: EXTRAS, settings: SETTINGS };
+// Contenido de "Mi sitio": Conguillío usa vistas a medida (tenants/conguillio/views), así que esto
+// sólo define logo, colores/tipografías, anfitrión y la foto para compartir en redes.
+const CONTENT = {
+  theme: { primary: '#397dcf', dark: '#002e5d', accent: '#41baae', font_body: 'Nunito Sans', font_display: 'Montserrat' },
+  brand: { tagline: 'Cabañas y domos con tinaja junto al Parque Nacional Conguillío', logo: '/media/logo.png' },
+  hero: { eyebrow: 'Melipeuco · Región de La Araucanía', title: 'Tu refugio en el bosque, junto al Parque Nacional Conguillío', subtitle: 'Cabañas y domos con tinaja privada, entre araucarias, volcanes y cielos estrellados.', image: '/media/hero-poster.webp' },
+  about: { title: 'Sobre mí', host_name: 'Joel', text: 'Soy profesor y vivo en el corazón de la Reserva de la Biósfera “La Araucaria” y del geoparque “Kütralkura”, junto al Parque Nacional Conguillío.', image: '/media/owner.webp' },
+  social: { instagram: 'https://www.instagram.com/cabanasconguillio/', facebook: 'https://www.facebook.com/cabanasconguillio' },
+};
+
+module.exports = { cabins: CABINS, extras: EXTRAS, settings: SETTINGS, content: CONTENT };

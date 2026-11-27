@@ -134,3 +134,58 @@ test('las peticiones que modifican datos rechazan otro origen', async () => {
   });
   assert.equal(r, 403);
 });
+
+// ---------- F2: contenido y fotos por cliente ----------
+function rawReq(host, urlPath, buf, { cookie, csrf, type }) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: urlPath, headers: { Host: host, 'Content-Type': type, 'Content-Length': buf.length, Cookie: cookie, 'X-CSRF-Token': csrf } }, (res) => {
+      let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, json: (() => { try { return JSON.parse(b); } catch { return null; } })() }));
+    });
+    r.on('error', reject); r.write(buf); r.end();
+  });
+}
+async function loginDemo() {
+  const l = await req('hostaldemo.cl', 'POST', '/api/admin/login', { body: { email: 'admin@demo.test', password: PW } });
+  return { cookie: l.headers['set-cookie'][0].split(';')[0], csrf: l.json.csrf };
+}
+// PNG 1x1 válido
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+
+test('fotos: sólo imágenes reales, y no se ven desde otro cliente', async () => {
+  const s = await loginDemo();
+  const fake = await rawReq('hostaldemo.cl', '/api/admin/media', Buffer.from('<?php echo 1; ?>'), { ...s, type: 'image/png' });
+  assert.equal(fake.status, 415);
+  const ok = await rawReq('hostaldemo.cl', '/api/admin/media', PNG, { ...s, type: 'image/png' });
+  assert.equal(ok.status, 200);
+  assert.match(ok.json.url, /^\/uploads\/[a-f0-9]{24}\.png$/);
+  assert.equal((await req('hostaldemo.cl', 'GET', ok.json.url)).status, 200);
+  assert.equal((await req('cabanasconguillio.com', 'GET', ok.json.url)).status, 404);
+  const noCsrf = await rawReq('hostaldemo.cl', '/api/admin/media', PNG, { cookie: s.cookie, csrf: 'x', type: 'image/png' });
+  assert.equal(noCsrf.status, 403);
+});
+
+test('Mi sitio: valida colores, fotos y enlaces; escapa textos en la página', async () => {
+  const s = await loginDemo();
+  const put = (body) => req('hostaldemo.cl', 'PUT', '/api/admin/content', { body, cookie: s.cookie, csrf: s.csrf });
+  assert.equal((await put({ theme: { primary: 'red;}*{display:none' } })).status, 400);
+  assert.equal((await put({ hero: { image: '/uploads/../../platform.db' } })).status, 400);
+  assert.equal((await put({ hero: { image: 'https://evil.example/x.png' } })).status, 400);
+  assert.equal((await put({ social: { instagram: 'javascript:alert(1)' } })).status, 400);
+  assert.equal((await put({ hero: { title: '<img src=x onerror=alert(1)>Hola' }, theme: { primary: '#123456' } })).status, 200);
+  const home = await req('hostaldemo.cl', 'GET', '/');
+  assert.ok(home.text.includes('&lt;img src=x onerror=alert(1)&gt;Hola'));
+  assert.ok(!home.text.includes('<img src=x onerror'));
+  const css = await req('hostaldemo.cl', 'GET', '/theme.css');
+  assert.match(css.text, /--blue:#123456/);
+  // el tema de un cliente no afecta al otro
+  const cssA = await req('cabanasconguillio.com', 'GET', '/theme.css');
+  assert.match(cssA.text, /--blue:#397dcf/);
+});
+
+test('Mi sitio: secciones desactivadas no se muestran', async () => {
+  const s = await loginDemo();
+  await req('hostaldemo.cl', 'PUT', '/api/admin/content', { body: { sections: { intro: false, stays: true, promo: true, explore: true, quote: true, location: true } }, cookie: s.cookie, csrf: s.csrf });
+  const home = await req('hostaldemo.cl', 'GET', '/');
+  assert.ok(!home.text.includes('id="bienvenida"'));
+  assert.ok(home.text.includes('id="stays-title"'));
+});

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+<script src="/js/home.js" defer></script>
+</head>
+<body class="page-home">
+{{> header}}
+<main id="main">
+  <section class="hero hero--home" data-hero>
+    <div class="hero__media" data-hero-media>
+      <video class="hero__video" autoplay muted loop playsinline preload="metadata" poster="/media/hero-poster.webp" aria-hidden="true">
+        <source src="/media/hero.mp4" type="video/mp4">
+      </video>
+      <div class="hero__shade"></div>
+    </div>
+    <div class="hero__content" data-hero-content>
+      <p class="eyebrow eyebrow--light hero-anim">Melipeuco · Región de La Araucanía</p>
+      <h1 class="hero__title hero-anim">Tu refugio en el bosque,<br>junto al <em>Parque Nacional Conguillío</em></h1>
+      <p class="hero__lead hero-anim">Cabañas y domos con tinaja privada, entre araucarias, volcanes y cielos estrellados.</p>
+      <div class="hero-anim hero__search">
+        {{> search}}
+      </div>
+    </div>
+    <a class="hero__scroll" href="#bienvenida" aria-label="Bajar a la bienvenida"><span></span></a>
+  </section>
+
+  <section class="section intro" id="bienvenida">
+    <div class="container intro__grid">
+      <div class="intro__text">
+        <p class="eyebrow" data-reveal>Bienvenido a mi casa junto al Conguillío</p>
+        <h2 class="display" data-reveal>Hola, soy Joel. Me encantaría hospedarte.</h2>
+        <p class="lead" data-reveal>Soy profesor y vivo en el corazón de la Reserva de la Biósfera <strong>“La Araucaria”</strong> y del geoparque <strong>“Kütralkura”</strong>, junto al Parque Nacional Conguillío. Un lugar rodeado de especies nativas, especial para desconectarte del ajetreo de la ciudad y conectarte con la naturaleza.</p>
+        <ul class="chips" data-reveal>
+          <li class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z"/><path d="M8 9c0-1.5 1-1.5 1-3M12 9c0-1.5 1-1.5 1-3M16 9c0-1.5 1-1.5 1-3"/></svg>Tinaja privada en todos los alojamientos</li>
+          <li class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 10 7l4 6 2-3 5 10Z"/></svg>A 7 km de la entrada al parque</li>
+          <li class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/></svg>Menores de 4 años gratis</li>
+        </ul>
+        <a class="link-arrow" href="/sobre-mi" data-reveal>Conoce mi historia <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="intro__media">
+        <figure class="frame frame--tall" data-parallax="0.12">
+          <img src="/media/2c6bd9_85795da90c9948f6a92e8632c7ceec07.webp" alt="Bosque nativo en otoño, con lengas y coihues de colores rojos y amarillos" loading="lazy">
+        </figure>
+        <figure class="frame frame--badge" data-parallax="-0.18">
+          <img src="/media/owner.webp" alt="Joel, anfitrión de Cabañas Conguillío, en el bosque de araucarias" loading="lazy">
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee__track" data-marquee>
+      <span>Araucarias milenarias</span><i>✦</i><span>Volcán Llaima</span><i>✦</i><span>Salto Truful-Truful</span><i>✦</i><span>Cielos estrellados</span><i>✦</i><span>Bosque nativo</span><i>✦</i><span>Tinaja bajo las estrellas</span><i>✦</i>
+      <span>Araucarias milenarias</span><i>✦</i><span>Volcán Llaima</span><i>✦</i><span>Salto Truful-Truful</span><i>✦</i><span>Cielos estrellados</span><i>✦</i><span>Bosque nativo</span><i>✦</i><span>Tinaja bajo las estrellas</span><i>✦</i>
+    </div>
+  </div>
+
+  <section class="section video-section" aria-labelledby="video-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Conoce el lugar</p>
+        <h2 class="display" id="video-title" data-reveal>Un refugio entre volcanes, araucarias y bosque nativo</h2>
+      </div>
+      <div class="video-frame" data-reveal="scale" data-video>
+        <video preload="none" playsinline poster="/media/video-cabanas-poster.webp" aria-label="Video de Cabañas Conguillío grabado con dron">
+          <source src="/media/video-cabanas.mp4" type="video/mp4">
+        </video>
+        <button type="button" class="video-frame__play" data-video-play aria-label="Reproducir video">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
+          <span>Ver video · 1:21</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section stays" aria-labelledby="stays-title">
+    <div class="container stays__head">
+      <div>
+        <p class="eyebrow" data-reveal>Mi lugar</p>
+        <h2 class="display" id="stays-title" data-reveal>5 cabañas y 3 domos<br>rodeados de bosque nativo</h2>
+      </div>
+      <p class="stays__lead" data-reveal>Cómodos y funcionales, de estilo moderno minimalista. Cocina equipada, terraza, aire acondicionado y ventanas termopanel. En mi lugar encontrarás la privacidad que necesitas.</p>
+    </div>
+    <div class="hscroll" data-hscroll>
+      <div class="hscroll__sticky">
+        <div class="hscroll__track" data-hscroll-track data-cabins-list>
+          <div class="cabin-card cabin-card--skeleton"></div>
+          <div class="cabin-card cabin-card--skeleton"></div>
+          <div class="cabin-card cabin-card--skeleton"></div>
+        </div>
+        <div class="container hscroll__progress"><span data-hscroll-bar></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section promo-wrap" data-promo hidden>
+    <div class="container">
+      <div class="promo-tile" data-reveal>
+        <div class="promo-tile__text">
+          <p class="eyebrow eyebrow--light">Promoción</p>
+          <h2 class="promo-tile__title" data-promo-title></h2>
+          <p data-promo-desc></p>
+          <div class="promo-tile__price"><del data-promo-compare></del> <strong data-promo-price></strong></div>
+          <a class="btn btn--light btn--lg" href="/reservar">Reservar con la promo</a>
+        </div>
+        <figure class="promo-tile__media" data-parallax="0.08"><img data-promo-img src="/media/2c6bd9_e339fa87e8434cc48411f9fe749b03a2.webp" alt="" loading="lazy"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section stats" aria-label="Cabañas Conguillío en números">
+    <div class="container stats__grid">
+      <div class="stat" data-reveal><strong data-count="7">0</strong><span>km a la entrada del Parque Nacional Conguillío</span></div>
+      <div class="stat" data-reveal><strong data-count="4">0</strong><span>km del pueblo de Melipeuco, todo el camino asfaltado</span></div>
+      <div class="stat" data-reveal><strong data-count="8">0</strong><span>alojamientos con tinaja privada opcional</span></div>
+      <div class="stat" data-reveal><strong data-count="1751">0</strong><span>año de la colada de lava del Llaima que ves desde los domos</span></div>
+    </div>
+  </section>
+
+  <section class="section explore" aria-labelledby="explore-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Qué hacer en Conguillío</p>
+        <h2 class="display" id="explore-title" data-reveal>Saltos, lagos, volcanes y glaciares a minutos de tu cabaña</h2>
+      </div>
+      <div class="explore__grid">
+        <a class="explore-card explore-card--big" href="/que-hacer#conguillio" data-reveal>
+          <img src="/media/2c6bd9_137ab01f286c4dbcb0f694f1ea940b3a.webp" alt="Volcán Llaima sobre el lago Conguillío al atardecer" loading="lazy" data-parallax-img>
+          <span class="explore-card__body"><small>7 km</small><strong>Parque Nacional Conguillío</strong></span>
+        </a>
+        <a class="explore-card" href="/que-hacer#truful" data-reveal>
+          <img src="/media/2c6bd9_02878cccecf440aaa35e9ade29555795.webp" alt="Salto Truful-Truful" loading="lazy" data-parallax-img>
+          <span class="explore-card__body"><small>Muy cerca</small><strong>Salto Truful-Truful</strong></span>
+        </a>
+        <a class="explore-card" href="/que-hacer#lava" data-reveal>
+          <img src="/media/2c6bd9_73124c1ce5ec40c5ace3e076535f21ed.webp" alt="Árbol solitario sobre la colada de lava del volcán Llaima al atardecer" loading="lazy" data-parallax-img>
+          <span class="explore-card__body"><small>Geoparque Kütralkura</small><strong>Coladas de lava del Llaima</strong></span>
+        </a>
+        <a class="explore-card" href="/que-hacer#china-muerta" data-reveal>
+          <img src="/media/2c6bd9_bfbc9f439699443f88a0f9a95669f91a.webp" alt="Siluetas de araucarias frente al volcán al atardecer" loading="lazy" data-parallax-img>
+          <span class="explore-card__body"><small>Araucarias milenarias</small><strong>Reserva China Muerta</strong></span>
+        </a>
+      </div>
+      <a class="btn btn--outline" href="/que-hacer" data-reveal>Ver todos los panoramas</a>
+    </div>
+  </section>
+
+  <section class="quote-band" aria-label="Cita">
+    <figure class="quote-band__media" data-parallax="0.25">
+      <img src="/media/2c6bd9_e339fa87e8434cc48411f9fe749b03a2.webp" alt="" loading="lazy">
+    </figure>
+    <blockquote class="quote-band__text" data-reveal>
+      <p>“Si amas y cuidas la naturaleza, este es tu lugar.”</p>
+      <cite>— Joel, tu anfitrión</cite>
+    </blockquote>
+  </section>
+
+  <section class="section location" aria-labelledby="loc-title">
+    <div class="container location__grid">
+      <div>
+        <p class="eyebrow" data-reveal>Ubicación</p>
+        <h2 class="display" id="loc-title" data-reveal>Junto al Parque Nacional Conguillío, Melipeuco</h2>
+        <p class="lead" data-reveal>Estamos en la Ruta Melipeuco – Conguillío, km 4. A 4 km del pueblo, donde puedes hacer tus compras, y a 7 km de la entrada del parque. Todo el camino está asfaltado y llegan todo tipo de vehículos.</p>
+        <ul class="facts" data-reveal>
+          <li><span>Check-in</span><strong>desde las 15:00</strong></li>
+          <li><span>Check-out</span><strong>hasta las 12:00</strong></li>
+          <li><span>Desde Melipeuco</span><strong>5 min en auto</strong></li>
+        </ul>
+        <a class="link-arrow" href="https://www.google.com/maps/search/?api=1&query=Caba%C3%B1as+Conguillio+Melipeuco" target="_blank" rel="noopener" data-reveal>Abrir en Google Maps <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="map-frame" data-reveal>
+        <iframe title="Mapa de Cabañas Conguillío" src="https://www.google.com/maps?q=Caba%C3%B1as+Conguillio,+Melipeuco&amp;z=11&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+    </div>
+  </section>
+</main>
+{{> footer}}
+</body>
+</html>

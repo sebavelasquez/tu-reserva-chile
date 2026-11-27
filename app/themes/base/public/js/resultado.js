@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { b = await api(`/api/bookings/result/${encodeURIComponent(ref)}`); } catch { return fail('No encontramos la reserva', 'El enlace no es válido o expiró.'); }
 
   if (b.status === 'paid') {
-    const wa = `https://wa.me/${b.whatsapp}?text=${encodeURIComponent(`Hola Joel, hice la reserva ${b.code} en ${b.cabin} del ${b.checkIn} al ${b.checkOut}.`)}`;
+    const wa = `https://wa.me/${b.whatsapp}?text=${encodeURIComponent(`Hola${b.hostName ? ' ' + b.hostName : ''}, hice la reserva ${b.code} en ${b.cabin} del ${b.checkIn} al ${b.checkOut}.`)}`;
     box.innerHTML = `${icon('ok')}
       <p class="eyebrow">Reserva confirmada</p>
       <h1 class="panel__title">¡Gracias, ${esc(b.name)}! Te esperamos en el bosque 🌲</h1>
@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       </ul>
       <p class="note">${b.paymentMethod === 'transfer' ? 'Pagado por transferencia' : `Pagado con ${b.paymentMethod === 'mercadopago' ? 'Mercado Pago' : 'Webpay'}`}${b.card ? ` · tarjeta ${esc(b.card)}` : ''}${b.authCode && b.paymentMethod === 'webpay' ? ` · autorización ${esc(b.authCode)}` : ''}</p>
       <p class="note">${esc(b.address)}</p>
-      <div class="step-actions"><a class="btn btn--primary" href="${esc(wa)}" target="_blank" rel="noopener">Avisar a Joel por WhatsApp</a><a class="btn btn--outline" href="/que-hacer">Planifica tu visita</a></div>`;
+      <div class="step-actions"><a class="btn btn--primary" href="${esc(wa)}" target="_blank" rel="noopener">Avisar${b.hostName ? ' a ' + esc(b.hostName) : ''} por WhatsApp</a><a class="btn btn--outline" href="/que-hacer">Planifica tu visita</a></div>`;
     return;
   }
   if (b.status === 'pending' && b.paymentMethod === 'transfer') {

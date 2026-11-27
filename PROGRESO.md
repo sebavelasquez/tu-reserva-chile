@@ -15,10 +15,13 @@
 - **Clientes (tenants):** registro en `DATA_DIR/platform.db` (tenants + dominios). Cada cliente tiene su base `DATA_DIR/tenants/<slug>.db`.
 - **Detección por dominio** (`src/platform.js#resolveHost`): dominio registrado, `<slug>.tureservachile.cl`, o `<slug>.localhost` en desarrollo. `tureservachile.cl` = página de la plataforma (`themes/platform/`).
 - **Aislamiento** (`src/tenancy.js`): cada petición corre dentro de su cliente (AsyncLocalStorage); `db` (src/db.js) es un proxy a la base del cliente actual y falla si no hay cliente.
-- **Diseño:** `themes/base/` (vistas + css/js comunes) · `tenants/<slug>/` (diseño a medida: `views/` que reemplazan a las base, `public/` con sus medios, `seed.js` con datos iniciales). Conguillío: `tenants/conguillio/` (hoy sólo medios + seed; sus vistas siguen en el tema base hasta F2).
+- **Diseño:** `themes/base/` = tema genérico configurable desde el panel → **Mi sitio** (colores, tipografías de una lista, logo, portada, textos, lugares, secciones activables, SEO). Contenido en tabla `content` (JSON validado por `src/content.js`); variables de plantilla en `src/site-render.js` (`{{x}}` escapado, `{{{x}}}` HTML generado con esc, `<!--section:x-->`). `/theme.css` por cliente.
+- **Diseño a medida:** `tenants/<slug>/views/` reemplaza vistas del tema base; `pages.json` = títulos; `public/` = medios; `seed.js` = datos iniciales (cabañas, extras, ajustes, contenido). Conguillío tiene todas sus páginas a medida.
+- **Fotos subidas:** `DATA_DIR/uploads/<slug>/` servidas en `/uploads/…`; se reducen a 2000 px en el navegador; el servidor valida la firma del archivo (JPG/PNG/WEBP), máx. 6 MB y 400 fotos por cliente.
+- **Panel:** pestañas nuevas *Mi sitio* y *Alojamientos y precios* (crear/eliminar, tipo, galería con orden).
 - `src/`: config, platform, tenancy, db, seed (genérico), booking-core, webpay, mercadopago, mail, auth, countries, routes/{public,payments,admin}.
 - Scripts: `npm run tenant -- list|create|add-domain|remove-domain|suspend|activate`, `npm run create-admin -- <cliente> <email> <pass>`.
-- Pruebas: `npm test` (15: reservas + aislamiento entre clientes). Dev: preview "conguillio" → http://localhost:3000 (Conguillío) y http://demo.localhost:3000 (cliente demo vacío).
+- Pruebas: `npm test` (18: reservas, aislamiento entre clientes, fotos y Mi sitio). Dev: preview "conguillio" → http://localhost:3000 (Conguillío, admin en .env ADMIN_*) y http://demo.localhost:3000 (Hostal Demo con tema genérico, admin en .env DEMO_ADMIN_*).
 
 ## Decisiones
 - Precios siempre calculados en servidor; extras por id+cantidad.
@@ -37,6 +40,7 @@
 
 ## Historial
 - 2026-11-27 · v1: sitio completo, reservas, Webpay integración probado OK, panel admin, seguridad, 7 pruebas.
+- 2026-11-27 · F2 (temas y contenido): tema base genérico + Mi sitio + biblioteca de fotos + crear alojamientos; Conguillío movido a diseño a medida (sin cambios visibles). 18 pruebas OK. Siguiente: F3 (credenciales de pago y correos por cliente) o primer despliegue de prueba en Hostinger.
 - 2026-11-27 · F0+F1 (plataforma multi-cliente): repo git, tenants por dominio, base por cliente, carpetas themes/base + tenants/<slug>, página tureservachile.cl provisoria, scripts de clientes, 15 pruebas OK. Subido a GitHub (privado): https://github.com/sebavelasquez/tu-reserva-chile (rama main). Siguiente: F2 (temas y contenido por cliente).
 - 2026-11-27 · v2: feedback de Sebastián (todo hecho y probado en navegador salvo Mercado Pago real):
   - Video dron de Wix en portada (sección "Conoce el lugar", `media/video-cabanas.mp4`, carga al hacer clic).

@@ -13,6 +13,8 @@ const { FORM_ACTION_HOSTS } = require('./src/webpay');
 const core = require('./src/booking-core');
 const { createAdmin } = require('./src/auth');
 const { db } = require('./src/db');
+const { getContent, themeCss } = require('./src/content');
+const { siteVars } = require('./src/site-render');
 
 const BASE_THEME = path.join(__dirname, 'themes', 'base');
 const PLATFORM_THEME = path.join(__dirname, 'themes', 'platform');
@@ -39,24 +41,52 @@ function readView(tenant, name) {
 }
 
 function render(req, res, view, vars = {}) {
+  const settings = core.getSettings();
+  const content = getContent();
+  const site = siteVars(req.tenant, settings, content);
   let html = readView(req.tenant, view).replace(/{{>\s*(\w+)\s*}}/g, (_, p) => readView(req.tenant, `partials/${p}.html`));
-  const all = { canonical: req.siteUrl, siteName: req.tenant ? req.tenant.name : config.platformName, ...vars };
+  // Secciones desactivadas en "Mi sitio" se eliminan completas
+  html = html.replace(/<!--section:(\w+)-->([\s\S]*?)<!--\/section:\1-->/g, (_, k, inner) => (site.sections[k] === false ? '' : inner));
+  // HTML generado en site-render.js (cada dato ya escapado)
+  html = html.replace(/{{{(\w+)}}}/g, (_, k) => site.raw[k] ?? '');
+  const all = {
+    canonical: req.siteUrl, favicon: content.brand.logo || '/favicon.svg', ogImage: content.hero.image || content.brand.logo || '',
+    ...site.vars, ...vars,
+  };
   html = html.replace(/{{(\w+)}}/g, (_, k) => esc(all[k] ?? ''));
   res.set('Cache-Control', 'no-cache');
   res.type('html').send(html);
 }
 
-// Páginas del tema base. (F2: títulos y textos pasarán a ser editables por cliente.)
+/** Títulos de página: tenants/<slug>/pages.json (diseño a medida) o generados desde "Mi sitio". */
+const pagesCache = new Map();
+function pageMeta(req, route, fallbackTitle, fallbackDesc) {
+  const file = path.join(req.tenant.siteDir, 'pages.json');
+  if (!pagesCache.has(file) || !config.isProd) pagesCache.set(file, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null);
+  const custom = pagesCache.get(file);
+  if (custom && custom[route]) return custom[route];
+  const c = getContent();
+  if (route === '/') return { title: c.seo.home_title || c.brand.tagline || req.tenant.name, description: c.seo.home_description || c.hero.subtitle };
+  if (route === '/sobre-nosotros' || route === '/sobre-mi') return { title: c.about.title, description: c.brand.tagline };
+  if (route === '/cabanas' || route === '/alojamientos') return { title: c.stays.title, description: c.stays.text };
+  if (route === '/que-hacer') return { title: c.explore.title, description: c.explore.text };
+  return { title: fallbackTitle, description: fallbackDesc };
+}
+
+// Rutas → vista, título/descr. por defecto, ítem activo del menú.
 const PAGES = {
-  '/': ['index.html', 'Cabañas y Domos con Tinaja junto al Parque Nacional Conguillío', 'Cabañas y domos con tinaja privada en Melipeuco, a 7 km del Parque Nacional Conguillío. Reserva online.', 'inicio'],
-  '/sobre-mi': ['sobre-mi.html', 'Sobre mí · Joel', 'Soy Joel, profesor y anfitrión de Cabañas Conguillío, en el corazón de la Reserva de la Biósfera Araucarias.', 'sobre-mi'],
-  '/cabanas': ['cabanas.html', 'Cabañas y Domos', 'Conoce nuestras cabañas y domos rodeados de bosque nativo, con tinaja privada opcional.', 'cabanas'],
-  '/que-hacer': ['que-hacer.html', 'Qué hacer en Conguillío y Melipeuco', 'Parque Nacional Conguillío, Salto Truful-Truful, volcán Llaima, China Muerta, Sollipulli y más.', 'que-hacer'],
+  '/': ['index.html', '', '', 'inicio'],
+  '/sobre-nosotros': ['sobre.html', 'Sobre nosotros', '', 'sobre-mi'],
+  '/sobre-mi': ['sobre.html', 'Sobre mí', '', 'sobre-mi'],
+  '/cabanas': ['cabanas.html', 'Alojamientos', '', 'cabanas'],
+  '/alojamientos': ['cabanas.html', 'Alojamientos', '', 'cabanas'],
+  '/que-hacer': ['que-hacer.html', 'Qué hacer', '', 'que-hacer'],
   '/contacto': ['contacto.html', 'Contacto', 'Escríbenos por WhatsApp, email o el formulario.', 'contacto'],
   '/reservar': ['reservar.html', 'Reservar', 'Elige fechas, alojamiento y extras, y paga de forma segura.', 'reservar'],
   '/reserva/resultado': ['resultado.html', 'Estado de tu reserva', '', 'reservar'],
   '/condiciones': ['condiciones.html', 'Condiciones de reserva', 'Condiciones de reserva, pago y cancelación.', ''],
 };
+const SITEMAP_SKIP = new Set(['/reserva/resultado', '/sobre-mi', '/alojamientos']);
 
 function createApp() {
   platform.bootstrap();
@@ -118,7 +148,8 @@ function createApp() {
 
   // ---------- Cuerpos de las peticiones (antes de fijar el contexto) ----------
   app.use('/api/webpay/return', express.urlencoded({ extended: false, limit: '10kb' }));
-  app.use('/api', express.json({ limit: '50kb' }));
+  app.use('/api/admin/media', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '6mb' }));
+  app.use('/api', express.json({ limit: '200kb' }));
 
   // Desde aquí, todo corre "dentro" del cliente: `db` apunta a su base.
   app.use((req, res, next) => runWithTenant(req.tenant, next));
@@ -133,7 +164,8 @@ function createApp() {
     const origin = req.get('origin');
     if (origin && origin !== req.siteUrl) return res.status(403).json({ error: 'Origen no permitido' });
     const hasBody = Number(req.get('content-length') || 0) > 0 || !!req.get('transfer-encoding');
-    if (hasBody && !req.is('application/json')) return res.status(415).json({ error: 'Se requiere JSON' });
+    const isUpload = req.path === '/admin/media' && req.is('image/*');
+    if (hasBody && !isUpload && !req.is('application/json')) return res.status(415).json({ error: 'Se requiere JSON' });
     next();
   });
   app.use('/api/admin', require('./src/routes/admin'));
@@ -142,7 +174,7 @@ function createApp() {
 
   // ---------- Páginas ----------
   for (const [route, [view, title, description, nav]] of Object.entries(PAGES)) {
-    app.get(route, (req, res) => render(req, res, view, { title, description, nav, canonical: req.siteUrl + route }));
+    app.get(route, (req, res) => render(req, res, view, { ...pageMeta(req, route, title, description), nav, canonical: req.siteUrl + route }));
   }
   app.get('/cabanas/:slug', (req, res, next) => {
     const c = core.getCabinBySlug(String(req.params.slug));
@@ -172,9 +204,22 @@ function createApp() {
   });
   app.use(express.static(path.join(BASE_THEME, 'public'), staticOpts));
 
+  // Tema del cliente (colores y tipografías de "Mi sitio")
+  app.get('/theme.css', (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.type('css').send(themeCss(getContent().theme));
+  });
+  // Fotos subidas desde el panel: DATA_DIR/uploads/<cliente>/
+  const uploadStatic = new Map();
+  app.use('/uploads', (req, res, next) => {
+    const dir = path.join(config.dataDir, 'uploads', req.tenant.slug);
+    if (!uploadStatic.has(dir)) uploadStatic.set(dir, express.static(dir, { dotfiles: 'deny', index: false, redirect: false, maxAge: '30d', fallthrough: false }));
+    uploadStatic.get(dir)(req, res, (err) => (err ? res.status(404).end() : next()));
+  });
+
   app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${req.siteUrl}/sitemap.xml\n`));
   app.get('/sitemap.xml', (req, res) => {
-    const urls = [...Object.keys(PAGES).filter((p) => !p.startsWith('/reserva/')), ...core.listCabins().map((c) => `/cabanas/${c.slug}`)];
+    const urls = [...Object.keys(PAGES).filter((p) => !SITEMAP_SKIP.has(p)), ...core.listCabins().map((c) => `/cabanas/${c.slug}`)];
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(req.siteUrl + u)}</loc></url>`).join('')}</urlset>`);
   });
 

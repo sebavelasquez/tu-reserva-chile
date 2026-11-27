@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
   'use strict';
-  const { $, $$, api, cabinCard, observeReveals } = window.CC;
+  const { $, $$, api, esc, cabinCard, observeReveals, KIND_PLURAL } = window.CC;
   const grid = $('[data-grid]');
   let cabins = [];
   try {
@@ -14,6 +14,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     [...grid.children].forEach((el) => el.setAttribute('data-reveal', ''));
     observeReveals(grid);
   };
+  // Filtros según los tipos de alojamiento que existan (sólo si hay más de uno)
+  const kinds = [...new Set(cabins.map((c) => c.kind))];
+  const bar = $('[data-filters]');
+  if (bar && kinds.length > 1) {
+    bar.innerHTML = '<button type="button" class="filter is-active" data-filter="all" aria-pressed="true">Todos</button>'
+      + kinds.map((k) => `<button type="button" class="filter" data-filter="${esc(k)}" aria-pressed="false">${esc(KIND_PLURAL[k] || k)}</button>`).join('');
+    bar.hidden = false;
+  }
   render('all');
   $$('[data-filter]').forEach((b) => b.addEventListener('click', () => {
     $$('[data-filter]').forEach((x) => { x.classList.toggle('is-active', x === b); x.setAttribute('aria-pressed', String(x === b)); });

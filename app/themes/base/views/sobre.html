@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+</head>
+<body>
+{{> header}}
+<main id="main">
+  <section class="hero hero--page" data-hero>
+    <div class="hero__media" data-hero-media>
+      {{{aboutHeroImage}}}
+      <div class="hero__shade"></div>
+    </div>
+    <div class="hero__content" data-hero-content>
+      <p class="eyebrow eyebrow--light hero-anim">{{siteName}}</p>
+      <h1 class="hero__title hero-anim">{{aboutTitle}}</h1>
+      <p class="hero__lead hero-anim">{{tagline}}</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container split">
+      <div>
+        <p class="eyebrow" data-reveal>{{hostName}}</p>
+        <div class="prose" data-reveal>{{{aboutText}}}</div>
+        <a class="btn btn--primary" href="/reservar" data-reveal>Reservar</a>
+      </div>
+      {{{aboutImage}}}
+    </div>
+  </section>
+</main>
+{{> footer}}
+</body>
+</html>

@@ -20,7 +20,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       $('[data-promo-desc]', box).textContent = promo.description;
       $('[data-promo-price]', box).textContent = clp(promo.price);
       $('[data-promo-compare]', box).textContent = promo.compare_price ? clp(promo.compare_price) : '';
-      if (promo.image) $('[data-promo-img]', box).src = promo.image;
+      const pimg = $('[data-promo-img]', box);
+      if (promo.image) { pimg.src = promo.image; pimg.hidden = false; }
       box.hidden = false;
       observeReveals(box);
     }

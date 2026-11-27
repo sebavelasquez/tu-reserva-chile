@@ -83,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('[data-logout]').addEventListener('click', async () => { try { await api('/logout', { method: 'POST' }); } catch { /* */ } csrf = ''; showLogin(); });
 
   // ---------- Navegación ----------
-  const VIEWS = { dashboard, calendar, bookings, cabins, rates, extras, messages, settings };
+  const VIEWS = { dashboard, calendar, bookings, cabins, site, rates, extras, messages, settings };
   function go(tab) {
     if (!VIEWS[tab]) tab = 'dashboard';
     $$('[data-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
@@ -310,42 +310,268 @@ document.addEventListener('DOMContentLoaded', () => {
     await load();
   }
 
-  // ---------- Cabañas ----------
+  // ---------- Fotos: subir (reducidas en el navegador) y elegir de la biblioteca ----------
+  /** Reduce la imagen a máx. 2000 px y la convierte a WEBP (o JPG) antes de subirla. */
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file).catch(() => null);
+    if (!bmp) throw new Error(`"${file.name}" no es una imagen válida.`);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.82));
+    if (blob && blob.type === 'image/webp') return blob;
+    return new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+  }
+  async function uploadFiles(files) {
+    const urls = [];
+    for (const f of files) {
+      const blob = await shrink(f);
+      const res = await fetch('/api/admin/media', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type, 'X-CSRF-Token': csrf }, body: blob });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'No se pudo subir la foto');
+      urls.push(data.url);
+    }
+    return urls;
+  }
+
+  const picker = $('[data-picker]');
+  /** Abre la biblioteca de fotos. multiple=true devuelve varias. Resuelve null si se cancela. */
+  function pickImages({ multiple = false } = {}) {
+    return new Promise((resolve) => {
+      const chosen = new Set();
+      const body = $('[data-picker-body]');
+      const done = (val) => { picker.close(); resolve(val); };
+      const load = async () => {
+        body.innerHTML = '<p class="muted">Cargando…</p>';
+        const list = await api('/media');
+        body.innerHTML = `<label class="btn btn--primary upload-btn">Subir fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-up></label>
+          <p class="muted">Se reducen automáticamente a 2000 px. ${multiple ? 'Puedes elegir varias.' : 'Haz clic en una foto para elegirla.'}</p>
+          <div class="media-grid">${list.map((m) => `<button type="button" class="media-item" data-url="${esc(m.url)}"><img src="${esc(m.url)}" alt="" loading="lazy"><span class="media-del" data-del="${esc(m.url)}" title="Eliminar de la biblioteca">✕</span></button>`).join('') || '<p class="muted">Aún no hay fotos. Sube la primera.</p>'}</div>`;
+        $('[data-up]', body).addEventListener('change', async (e) => {
+          const files = [...e.target.files];
+          if (!files.length) return;
+          body.insertAdjacentHTML('afterbegin', '<div class="alert alert--info">Subiendo…</div>');
+          try { const urls = await uploadFiles(files); urls.forEach((u) => chosen.add(u)); toast(`${urls.length} foto(s) subida(s)`); } catch (err) { toast(err.message, true); }
+          await load();
+          chosen.forEach((u) => $(`[data-url="${CSS.escape(u)}"]`, body)?.classList.add('is-on'));
+        });
+      };
+      body.onclick = async (e) => {
+        const del = e.target.closest('[data-del]');
+        if (del) {
+          e.stopPropagation();
+          if (!confirm('¿Eliminar esta foto de la biblioteca? Si está en uso en el sitio, dejará de verse.')) return;
+          await api('/media/' + del.dataset.del.split('/').pop(), { method: 'DELETE' });
+          chosen.delete(del.dataset.del);
+          return load();
+        }
+        const it = e.target.closest('[data-url]');
+        if (!it) return;
+        if (!multiple) return done(it.dataset.url);
+        it.classList.toggle('is-on');
+        if (chosen.has(it.dataset.url)) chosen.delete(it.dataset.url); else chosen.add(it.dataset.url);
+      };
+      $('[data-picker-ok]').hidden = !multiple;
+      $('[data-picker-ok]').onclick = () => done([...chosen]);
+      $('[data-picker-close]').onclick = () => done(null);
+      picker.showModal();
+      load().catch((err) => { body.innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`; });
+    });
+  }
+
+  /** Campo de imagen: miniatura + Elegir/Quitar. Guarda la ruta en un input oculto name=... */
+  const imageField = (name, label, value) => `<div class="field img-field" data-img-field><label>${esc(label)}</label>
+    <div class="img-field__row"><div class="img-field__thumb">${value ? `<img src="${esc(value)}" alt="">` : '<span>Sin foto</span>'}</div>
+    <div class="img-field__btns"><button type="button" class="btn btn--outline btn--sm" data-img-pick>Elegir foto</button><button type="button" class="btn btn--sm btn--danger" data-img-clear ${value ? '' : 'hidden'}>Quitar</button></div></div>
+    <input type="hidden" name="${esc(name)}" value="${esc(value || '')}"></div>`;
+  function bindImageFields(root) {
+    $$('[data-img-field]', root).forEach((f) => {
+      const input = $('input[type="hidden"]', f);
+      const thumb = $('.img-field__thumb', f);
+      const clear = $('[data-img-clear]', f);
+      const set = (v) => { input.value = v; thumb.innerHTML = v ? `<img src="${esc(v)}" alt="">` : '<span>Sin foto</span>'; clear.hidden = !v; };
+      $('[data-img-pick]', f).addEventListener('click', async () => { const v = await pickImages(); if (v) set(v); });
+      clear.addEventListener('click', () => set(''));
+    });
+  }
+
+  // ---------- Alojamientos ----------
+  const KINDS = { cabana: 'Cabaña', domo: 'Domo', habitacion: 'Habitación', departamento: 'Departamento', casa: 'Casa', glamping: 'Glamping', tinyhouse: 'Tiny house', camping: 'Camping' };
   async function cabins() {
     const cabs = await getCabins(true);
-    panel.innerHTML = `<div class="ph"><div><h1>Cabañas y precios</h1><p>Precio base (domingo a jueves), precio de fin de semana (noches de viernes y sábado), capacidad y visibilidad.</p></div></div>
-      ${cabs.map((c) => `<div class="card cab-row"><img src="${esc(c.images[0] || '')}" alt=""><div><h3>${esc(c.name)} ${c.active ? '' : '<span class="st st--cancelled">Oculta</span>'}</h3>
-        <p>${clp(c.base_price)} semana · ${clp(c.weekend_price)} fin de semana · hasta ${c.capacity} pers. · incluye ${c.included_guests}, adicional ${clp(c.extra_guest_price)}/noche · mín. ${c.min_nights} noche(s)</p></div>
-        <button class="btn btn--outline btn--sm" data-edit="${c.id}">Editar</button></div>`).join('')}`;
-    $$('[data-edit]').forEach((b) => b.addEventListener('click', () => {
-      const c = cabs.find((x) => x.id === Number(b.dataset.edit));
-      openModal(`Editar ${c.name}`, `<div class="grid2">
-        <div class="field"><label>Nombre</label><input name="name" value="${esc(c.name)}" maxlength="80"></div>
-        <div class="field"><label>Frase corta</label><input name="tagline" value="${esc(c.tagline)}" maxlength="160"></div>
-        <div class="field"><label>Precio noche (dom–jue)</label><input type="number" name="base_price" value="${c.base_price}" min="1"></div>
-        <div class="field"><label>Precio noche (vie–sáb)</label><input type="number" name="weekend_price" value="${c.weekend_price}" min="1"></div>
-        <div class="field"><label>Capacidad máxima</label><input type="number" name="capacity" value="${c.capacity}" min="1" max="20"></div>
-        <div class="field"><label>Huéspedes incluidos en el precio</label><input type="number" name="included_guests" value="${c.included_guests}" min="1" max="20"></div>
-        <div class="field"><label>Cobro por huésped adicional / noche</label><input type="number" name="extra_guest_price" value="${c.extra_guest_price}" min="0"></div>
-        <div class="field"><label>Noches mínimas</label><input type="number" name="min_nights" value="${c.min_nights}" min="1" max="30"></div>
-        <div class="field"><label>Tamaño (m²)</label><input type="number" name="size_m2" value="${c.size_m2 ?? ''}" min="0"></div>
-        <div class="field"><label>Camas</label><input name="beds" value="${esc(c.beds)}" maxlength="160"></div>
-        <div class="field full"><label>Descripción</label><textarea name="description" rows="5" maxlength="4000">${esc(c.description)}</textarea></div>
-        <div class="field full"><label>Comodidades (una por línea)</label><textarea name="amenities" rows="5">${esc(c.amenities.join('\n'))}</textarea></div>
-        <label class="chk full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> Visible y reservable en la web</label>
-      </div>`, [
-        { label: 'Cancelar' },
-        { label: 'Guardar', cls: 'btn--primary', onClick: async () => {
-          await api('/cabins/' + c.id, { method: 'PUT', body: {
-            name: val('name'), tagline: val('tagline'), description: val('description'), capacity: Number(val('capacity')),
-            size_m2: val('size_m2') === '' ? null : Number(val('size_m2')), beds: val('beds'), base_price: Number(val('base_price')),
-            weekend_price: Number(val('weekend_price')), included_guests: Number(val('included_guests')), extra_guest_price: Number(val('extra_guest_price')),
-            min_nights: Number(val('min_nights')), active: val('active'), amenities: val('amenities').split('\n').map((s) => s.trim()).filter(Boolean),
-          } });
-          toast('Cambios guardados'); cabins();
-        } },
-      ]);
+    panel.innerHTML = `<div class="ph"><div><h1>Alojamientos y precios</h1><p>Precio base (domingo a jueves), fin de semana (noches de viernes y sábado), capacidad, fotos y visibilidad.</p></div>
+      <div class="ph__actions"><button class="btn btn--primary" data-new>Nuevo alojamiento</button></div></div>
+      ${cabs.map((c) => `<div class="card cab-row">${c.images[0] ? `<img src="${esc(c.images[0])}" alt="">` : '<span class="cab-row__noimg"></span>'}<div><h3>${esc(c.name)} ${c.active ? '' : '<span class="st st--cancelled">Oculto</span>'}</h3>
+        <p>${esc(KINDS[c.kind] || c.kind)} · ${clp(c.base_price)} semana · ${clp(c.weekend_price)} fin de semana · hasta ${c.capacity} pers. · ${c.images.length} foto(s)</p></div>
+        <button class="btn btn--outline btn--sm" data-edit="${c.id}">Editar</button></div>`).join('') || '<div class="card"><p class="muted">Aún no hay alojamientos. Crea el primero.</p></div>'}`;
+    $('[data-new]').addEventListener('click', () => cabinModal(null));
+    $$('[data-edit]').forEach((b) => b.addEventListener('click', () => cabinModal(cabs.find((x) => x.id === Number(b.dataset.edit)))));
+  }
+
+  function cabinModal(c) {
+    const isNew = !c;
+    c = c || { name: '', tagline: '', description: '', kind: 'cabana', bedrooms: 1, capacity: 2, size_m2: null, beds: '', base_price: 50000, weekend_price: 50000, included_guests: 2, extra_guest_price: 0, min_nights: 1, active: true, amenities: [], images: [] };
+    let images = [...c.images];
+    openModal(isNew ? 'Nuevo alojamiento' : `Editar ${c.name}`, `<div class="grid2">
+      <div class="field"><label>Nombre</label><input name="name" value="${esc(c.name)}" maxlength="80"></div>
+      <div class="field"><label>Tipo</label><select name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${c.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="field full"><label>Frase corta</label><input name="tagline" value="${esc(c.tagline)}" maxlength="160"></div>
+      <div class="field"><label>Precio noche (dom–jue)</label><input type="number" name="base_price" value="${c.base_price}" min="1"></div>
+      <div class="field"><label>Precio noche (vie–sáb)</label><input type="number" name="weekend_price" value="${c.weekend_price}" min="1"></div>
+      <div class="field"><label>Capacidad máxima</label><input type="number" name="capacity" value="${c.capacity}" min="1" max="20"></div>
+      <div class="field"><label>Huéspedes incluidos en el precio</label><input type="number" name="included_guests" value="${c.included_guests}" min="1" max="20"></div>
+      <div class="field"><label>Cobro por huésped adicional / noche</label><input type="number" name="extra_guest_price" value="${c.extra_guest_price}" min="0"></div>
+      <div class="field"><label>Noches mínimas</label><input type="number" name="min_nights" value="${c.min_nights}" min="1" max="30"></div>
+      <div class="field"><label>Habitaciones</label><input type="number" name="bedrooms" value="${c.bedrooms}" min="0" max="20"></div>
+      <div class="field"><label>Tamaño (m²)</label><input type="number" name="size_m2" value="${c.size_m2 ?? ''}" min="0"></div>
+      <div class="field full"><label>Camas</label><input name="beds" value="${esc(c.beds)}" maxlength="160" placeholder="1 cama doble · 2 individuales"></div>
+      <div class="field full"><label>Descripción</label><textarea name="description" rows="5" maxlength="4000">${esc(c.description)}</textarea></div>
+      <div class="field full"><label>Comodidades (una por línea)</label><textarea name="amenities" rows="5">${esc(c.amenities.join('\n'))}</textarea></div>
+      <div class="field full"><label>Fotos <small>(la primera es la portada; arrastra con las flechas para ordenar)</small></label><div class="gal-edit" data-gal></div>
+        <button type="button" class="btn btn--outline btn--sm" data-gal-add>Agregar fotos</button></div>
+      <label class="chk full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> Visible y reservable en la web</label>
+    </div>`, [
+      ...(isNew ? [] : [{ label: 'Eliminar', cls: 'btn--danger', onClick: async () => {
+        if (!confirm(`¿Eliminar "${c.name}"? Sólo se puede si no tiene reservas.`)) return true;
+        await api('/cabins/' + c.id, { method: 'DELETE' }); toast('Eliminado'); cabins();
+      } }]),
+      { label: 'Cancelar' },
+      { label: isNew ? 'Crear' : 'Guardar', cls: 'btn--primary', onClick: async () => {
+        const body = {
+          name: val('name'), kind: val('kind'), tagline: val('tagline'), description: val('description'), capacity: Number(val('capacity')),
+          bedrooms: Number(val('bedrooms')), size_m2: val('size_m2') === '' ? null : Number(val('size_m2')), beds: val('beds'),
+          base_price: Number(val('base_price')), weekend_price: Number(val('weekend_price')), included_guests: Number(val('included_guests')),
+          extra_guest_price: Number(val('extra_guest_price')), min_nights: Number(val('min_nights')), active: val('active'),
+          amenities: val('amenities').split('\n').map((s) => s.trim()).filter(Boolean), images,
+        };
+        await api(isNew ? '/cabins' : '/cabins/' + c.id, { method: isNew ? 'POST' : 'PUT', body });
+        cabinsCache = null; toast(isNew ? 'Alojamiento creado' : 'Cambios guardados'); cabins();
+      } },
+    ]);
+    const gal = $('[data-gal]');
+    const draw = () => {
+      gal.innerHTML = images.map((u, i) => `<div class="gal-item"><img src="${esc(u)}" alt=""><div class="gal-item__btns">
+        <button type="button" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Mover antes">‹</button>
+        <button type="button" data-rm="${i}" aria-label="Quitar">✕</button>
+        <button type="button" data-mv="${i}" data-d="1" ${i < images.length - 1 ? '' : 'disabled'} aria-label="Mover después">›</button></div></div>`).join('') || '<p class="muted">Sin fotos.</p>';
+    };
+    gal.addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-rm]');
+      const mv = e.target.closest('[data-mv]');
+      if (rm) images.splice(Number(rm.dataset.rm), 1);
+      if (mv) { const i = Number(mv.dataset.mv); const j = i + Number(mv.dataset.d); [images[i], images[j]] = [images[j], images[i]]; }
+      draw();
+    });
+    $('[data-gal-add]').addEventListener('click', async () => {
+      const urls = await pickImages({ multiple: true });
+      if (urls) { images = [...images, ...urls.filter((u) => !images.includes(u))].slice(0, 30); draw(); }
+    });
+    draw();
+  }
+
+  // ---------- Mi sitio (textos, fotos, colores y secciones) ----------
+  async function site() {
+    const { content: c, fonts, tenant } = await api('/content');
+    const t = (name, label, value, max, area) => `<div class="field${area ? ' full' : ''}"><label>${esc(label)}</label>${area
+      ? `<textarea name="${name}" rows="${area}" maxlength="${max}">${esc(value)}</textarea>`
+      : `<input name="${name}" value="${esc(value)}" maxlength="${max}">`}</div>`;
+    const color = (name, label, value) => `<div class="field"><label>${esc(label)}</label><div class="color-row"><input type="color" name="${name}" value="${esc(value)}"><code>${esc(value)}</code></div></div>`;
+    const font = (name, label, value) => `<div class="field"><label>${esc(label)}</label><select name="${name}">${fonts.map((f) => `<option ${f === value ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>`;
+    const sec = (k, label) => `<label class="chk"><input type="checkbox" name="sec_${k}" ${c.sections[k] ? 'checked' : ''}> ${esc(label)}</label>`;
+    const custom = tenant.slug === 'conguillio';
+    panel.innerHTML = `<div class="ph"><div><h1>Mi sitio</h1><p>Textos, fotos, colores y secciones de ${esc(tenant.name)}. Los cambios se ven al recargar la web.</p></div>
+      <div class="ph__actions"><a class="btn btn--outline" href="/" target="_blank" rel="noopener">Ver sitio</a></div></div>
+      ${custom ? '<div class="alert alert--info">Este sitio tiene un <strong>diseño a medida</strong>: aquí se aplican el logo, colores, tipografías, redes y el nombre del anfitrión. Los demás textos están en su diseño personalizado.</div>' : ''}
+      <form data-site>
+        <div class="card"><h2>Marca y colores</h2><div class="grid3">
+          ${t('brand.tagline', 'Frase de la marca', c.brand.tagline, 120)}
+          ${color('theme.primary', 'Color principal (botones)', c.theme.primary)}
+          ${color('theme.dark', 'Color oscuro (títulos, menú)', c.theme.dark)}
+          ${color('theme.accent', 'Color de acento', c.theme.accent)}
+          ${font('theme.font_body', 'Tipografía de textos', c.theme.font_body)}
+          ${font('theme.font_display', 'Tipografía de etiquetas', c.theme.font_display)}
+          ${imageField('brand.logo', 'Logo (cuadrado)', c.brand.logo)}
+        </div></div>
+        <div class="card"><h2>Portada</h2><div class="grid2">
+          ${t('hero.eyebrow', 'Texto pequeño superior', c.hero.eyebrow, 80)}${t('hero.title', 'Título principal', c.hero.title, 140)}
+          ${t('hero.subtitle', 'Bajada', c.hero.subtitle, 260, 2)}${imageField('hero.image', 'Foto de portada (horizontal, grande)', c.hero.image)}
+        </div></div>
+        <div class="card"><h2>Bienvenida (inicio)</h2><div class="grid2">
+          ${t('intro.eyebrow', 'Texto pequeño', c.intro.eyebrow, 80)}${t('intro.title', 'Título', c.intro.title, 140)}
+          ${t('intro.text', 'Texto (párrafos separados por una línea en blanco)', c.intro.text, 2000, 5)}
+          ${t('intro.chips', 'Destacados (uno por línea, máx. 6)', c.intro.chips.join('\n'), 400, 4)}${imageField('intro.image', 'Foto', c.intro.image)}
+        </div></div>
+        <div class="card"><h2>Sobre nosotros</h2><div class="grid2">
+          ${t('about.title', 'Título de la página (y del menú)', c.about.title, 80)}${t('about.host_name', 'Nombre del anfitrión (opcional)', c.about.host_name, 60)}
+          ${t('about.text', 'Historia (párrafos separados por una línea en blanco)', c.about.text, 6000, 8)}${imageField('about.image', 'Foto', c.about.image)}
+        </div></div>
+        <div class="card"><h2>Página de alojamientos</h2><div class="grid2">
+          ${t('stays.title', 'Título', c.stays.title, 120)}${t('stays.text', 'Texto', c.stays.text, 600, 3)}${imageField('stays.image', 'Foto de cabecera', c.stays.image)}
+        </div></div>
+        <div class="card"><h2>Qué hacer en la zona</h2><div class="grid2">
+          ${t('explore.title', 'Título', c.explore.title, 120)}${t('explore.text', 'Texto', c.explore.text, 600, 3)}${imageField('explore.image', 'Foto de cabecera', c.explore.image)}
+        </div><h3 class="h3">Lugares</h3><div data-items></div><button type="button" class="btn btn--outline btn--sm" data-add-item>Agregar lugar</button></div>
+        <div class="card"><h2>Cita destacada</h2><div class="grid2">
+          ${t('quote.text', 'Frase', c.quote.text, 300, 2)}${t('quote.author', 'Autor', c.quote.author, 80)}${imageField('quote.image', 'Foto de fondo', c.quote.image)}
+        </div></div>
+        <div class="card"><h2>Ubicación y redes</h2><div class="grid2">
+          ${t('location.title', 'Título', c.location.title, 120)}${t('location.map_query', 'Búsqueda para el mapa (ej: "Cabañas X, Pucón")', c.location.map_query, 160)}
+          ${t('location.text', 'Cómo llegar', c.location.text, 800, 3)}
+          ${t('social.instagram', 'Instagram (https://www.instagram.com/…)', c.social.instagram, 200)}${t('social.facebook', 'Facebook (https://www.facebook.com/…)', c.social.facebook, 200)}
+        </div><p class="muted">Teléfono, WhatsApp, email y dirección se editan en Ajustes.</p></div>
+        <div class="card"><h2>Secciones visibles en el inicio</h2><div class="cab-checks">
+          ${sec('intro', 'Bienvenida')}${sec('stays', 'Alojamientos')}${sec('promo', 'Promoción')}${sec('explore', 'Qué hacer')}${sec('quote', 'Cita')}${sec('location', 'Ubicación')}
+        </div></div>
+        <div class="card"><h2>Buscadores (SEO)</h2><div class="grid2">
+          ${t('seo.home_title', 'Título del inicio en Google', c.seo.home_title, 90)}${t('seo.home_description', 'Descripción en Google', c.seo.home_description, 200, 2)}
+        </div></div>
+        <div class="sticky-save"><button class="btn btn--primary btn--lg" type="submit">Guardar cambios</button></div>
+      </form>`;
+    const form = $('[data-site]');
+    let items = c.explore.items.map((x) => ({ ...x }));
+    const itemsBox = $('[data-items]');
+    const drawItems = () => {
+      itemsBox.innerHTML = items.map((it, i) => `<div class="item-card" data-i="${i}"><div class="grid2">
+        <div class="field"><label>Nombre</label><input data-k="title" value="${esc(it.title)}" maxlength="100"></div>
+        <div class="field"><label>Etiqueta (ej: "A 7 km")</label><input data-k="tag" value="${esc(it.tag)}" maxlength="60"></div>
+        <div class="field full"><label>Descripción</label><textarea data-k="text" rows="3" maxlength="1200">${esc(it.text)}</textarea></div>
+        ${imageField(`item_img_${i}`, 'Foto', it.image)}</div>
+        <button type="button" class="btn btn--danger btn--sm" data-rm-item="${i}">Quitar lugar</button></div>`).join('') || '<p class="muted">Sin lugares. Si no agregas ninguno, la sección "Qué hacer" se oculta.</p>';
+      bindImageFields(itemsBox);
+    };
+    const readItems = () => $$('.item-card', itemsBox).map((card, i) => ({
+      title: $('[data-k="title"]', card).value, tag: $('[data-k="tag"]', card).value, text: $('[data-k="text"]', card).value,
+      image: $(`[name="item_img_${i}"]`, card).value,
     }));
+    itemsBox.addEventListener('click', (e) => { const b = e.target.closest('[data-rm-item]'); if (b) { items = readItems(); items.splice(Number(b.dataset.rmItem), 1); drawItems(); } });
+    $('[data-add-item]').addEventListener('click', () => { items = readItems(); if (items.length >= 12) return toast('Máximo 12 lugares', true); items.push({ title: '', tag: '', text: '', image: '' }); drawItems(); });
+    drawItems();
+    bindImageFields(form);
+    $$('input[type="color"]', form).forEach((i) => i.addEventListener('input', () => { i.nextElementSibling.textContent = i.value; }));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = form.elements;
+      const g = (n) => f[n].value;
+      const body = {
+        theme: { primary: g('theme.primary'), dark: g('theme.dark'), accent: g('theme.accent'), font_body: g('theme.font_body'), font_display: g('theme.font_display') },
+        brand: { tagline: g('brand.tagline'), logo: g('brand.logo') },
+        hero: { eyebrow: g('hero.eyebrow'), title: g('hero.title'), subtitle: g('hero.subtitle'), image: g('hero.image') },
+        intro: { eyebrow: g('intro.eyebrow'), title: g('intro.title'), text: g('intro.text'), image: g('intro.image'), chips: g('intro.chips').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 6) },
+        about: { title: g('about.title'), host_name: g('about.host_name'), text: g('about.text'), image: g('about.image') },
+        stays: { title: g('stays.title'), text: g('stays.text'), image: g('stays.image') },
+        explore: { title: g('explore.title'), text: g('explore.text'), image: g('explore.image'), items: readItems().filter((it) => it.title.trim()) },
+        quote: { text: g('quote.text'), author: g('quote.author'), image: g('quote.image') },
+        location: { title: g('location.title'), text: g('location.text'), map_query: g('location.map_query') },
+        social: { instagram: g('social.instagram'), facebook: g('social.facebook') },
+        sections: Object.fromEntries(['intro', 'stays', 'promo', 'explore', 'quote', 'location'].map((k) => [k, f[`sec_${k}`].checked])),
+        seo: { home_title: g('seo.home_title'), home_description: g('seo.home_description') },
+      };
+      const btn = $('button[type="submit"]', form);
+      btn.classList.add('is-loading');
+      try { await api('/content', { method: 'PUT', body }); toast('Sitio actualizado'); } catch (err) { toast(err.message, true); } finally { btn.classList.remove('is-loading'); }
+    });
   }
 
   // ---------- Temporadas ----------

@@ -10,6 +10,7 @@ const webpay = require('../webpay');
 const mail = require('../mail');
 const mercadopago = require('../mercadopago');
 const { COUNTRIES, isCountry } = require('../countries');
+const { getContent } = require('../content');
 
 const router = express.Router();
 
@@ -225,7 +226,7 @@ router.get('/bookings/result/:token', (req, res) => {
     lodgingTotal: b.lodging_total, extras, total: b.total,
     card: b.webpay_card ? `**** ${b.webpay_card}` : null, authCode: b.webpay_auth_code, paidAt: b.paid_at,
     checkInTime: s.check_in_time, checkOutTime: s.check_out_time, whatsapp: s.whatsapp, address: s.address,
-    paymentMethod: b.payment_method, expiresAt: b.expires_at,
+    paymentMethod: b.payment_method, expiresAt: b.expires_at, hostName: getContent().about.host_name,
     transferInfo: b.payment_method === 'transfer' && b.status === 'pending' ? s.transfer_info : null,
   });
 });

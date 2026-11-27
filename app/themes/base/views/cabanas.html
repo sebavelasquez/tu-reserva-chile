@@ -9,12 +9,12 @@
 <main id="main">
   <section class="hero hero--page" data-hero>
     <div class="hero__media" data-hero-media>
-      <img src="/media/rooms/593267_1caf1ab3f4be4403b1a5b727e4f77ec1.webp" alt="" fetchpriority="high">
+      {{{staysImage}}}
       <div class="hero__shade"></div>
     </div>
     <div class="hero__content" data-hero-content>
-      <p class="eyebrow eyebrow--light hero-anim">Cabañas y domos</p>
-      <h1 class="hero__title hero-anim">Elige tu <em>refugio</em> en el bosque</h1>
+      <p class="eyebrow eyebrow--light hero-anim">Alojamientos</p>
+      <h1 class="hero__title hero-anim">{{staysTitle}}</h1>
       <div class="hero-anim hero__search">
         {{> search}}
       </div>
@@ -23,24 +23,14 @@
 
   <section class="section">
     <div class="container">
-      <div class="stays__head">
-        <div>
-          <p class="eyebrow" data-reveal>Mi lugar</p>
-          <h2 class="display" data-reveal>Modernos, minimalistas y rodeados de naturaleza</h2>
-        </div>
-        <p class="stays__lead" data-reveal>Todas las cabañas y domos tienen cocina equipada, terraza, baño con agua caliente y tinaja privada como servicio adicional. Los domos tienen vista al escorial de lava volcánica del Llaima.</p>
-      </div>
-      <div class="filters" role="group" aria-label="Filtrar alojamientos">
-        <button type="button" class="filter is-active" data-filter="all" aria-pressed="true">Todos</button>
-        <button type="button" class="filter" data-filter="cabana" aria-pressed="false">Cabañas</button>
-        <button type="button" class="filter" data-filter="domo" aria-pressed="false">Domos glamping</button>
-      </div>
+      <p class="stays__lead" data-reveal>{{staysText}}</p>
+      <div class="filters" role="group" aria-label="Filtrar alojamientos" data-filters hidden></div>
       <div class="cabin-grid" data-grid>
         <div class="cabin-card cabin-card--skeleton"></div><div class="cabin-card cabin-card--skeleton"></div><div class="cabin-card cabin-card--skeleton"></div>
       </div>
       <div class="info-banner" data-reveal>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
-        <p><strong>Tinaja privada:</strong> todas las cabañas y domos la tienen como servicio adicional. <strong>Niños menores de 4 años</strong> que duermen con sus padres no pagan (no se ingresan en la reserva); si son 2 niños menores de 4, se cobran como 1 huésped adicional. Desde los 4 años se ingresan como adultos.</p>
+        <p>{{bookingNote}} Check-in desde las {{checkIn}} y check-out hasta las {{checkOut}}.</p>
       </div>
     </div>
   </section>

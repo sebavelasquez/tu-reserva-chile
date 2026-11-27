@@ -45,11 +45,13 @@
     gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6 0 6-1.5S14 4 12 8Z"/></svg>',
   };
 
+  const KIND_LABEL = { cabana: 'Cabaña', domo: 'Domo glamping', habitacion: 'Habitación', departamento: 'Departamento', casa: 'Casa', glamping: 'Glamping', tinyhouse: 'Tiny house', camping: 'Camping' };
+  const KIND_PLURAL = { cabana: 'Cabañas', domo: 'Domos', habitacion: 'Habitaciones', departamento: 'Departamentos', casa: 'Casas', glamping: 'Glamping', tinyhouse: 'Tiny houses', camping: 'Camping' };
   function cabinCard(c, { href, priceLabel } = {}) {
-    const img = c.images[0] || '/media/hero-poster.webp';
+    const img = c.images[0] || '';
     const from = Math.min(c.base_price, c.weekend_price);
     return `<a class="cabin-card" href="${esc(href || '/cabanas/' + c.slug)}" data-kind="${esc(c.kind)}">
-      <div class="cabin-card__media"><img src="${esc(img)}" alt="${esc(c.name)}" loading="lazy"><span class="cabin-card__tag">${c.kind === 'domo' ? 'Domo glamping' : 'Cabaña'}</span></div>
+      <div class="cabin-card__media">${img ? `<img src="${esc(img)}" alt="${esc(c.name)}" loading="lazy">` : ''}<span class="cabin-card__tag">${esc(KIND_LABEL[c.kind] || 'Alojamiento')}</span></div>
       <div class="cabin-card__body">
         <h3 class="cabin-card__title">${esc(c.name)}</h3>
         <p class="cabin-card__tagline">${esc(c.tagline)}</p>
@@ -533,7 +535,7 @@
     $('[data-lb="close"]', el).focus();
   }
 
-  window.CC = { $, $$, api, clp, esc, iso, parse, addDays, diffDays, isDate, fmtShort, fmtLong, todayStr, ICON, cabinCard, RangeCalendar, bindSearch, lightbox, observeReveals, initHScroll, onFrame, requestTick, reduceMotion };
+  window.CC = { KIND_LABEL, KIND_PLURAL, $, $$, api, clp, esc, iso, parse, addDays, diffDays, isDate, fmtShort, fmtLong, todayStr, ICON, cabinCard, RangeCalendar, bindSearch, lightbox, observeReveals, initHScroll, onFrame, requestTick, reduceMotion };
 
   document.addEventListener('DOMContentLoaded', () => {
     initHeader();

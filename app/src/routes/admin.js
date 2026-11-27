@@ -1,5 +1,10 @@
 'use strict';
 const express = require('express');
+const path = require('node:path');
+const fs = require('node:fs');
+const config = require('../config');
+const { currentTenant } = require('../tenancy');
+const { getContent, saveContent, FONT_NAMES } = require('../content');
 const crypto = require('node:crypto');
 const { z } = require('zod');
 const rateLimit = require('express-rate-limit');
@@ -225,23 +230,106 @@ router.delete('/blocks/:id', (req, res) => {
 // ---------- Cabañas ----------
 router.get('/cabins', (req, res) => res.json(core.listCabins({ includeInactive: true })));
 
-router.put('/cabins/:id', (req, res) => {
-  const p = z.object({
-    name: z.string().trim().min(2).max(80), tagline: z.string().trim().max(160), description: z.string().trim().max(4000),
-    capacity: z.coerce.number().int().min(1).max(20), size_m2: z.coerce.number().int().min(0).max(1000).nullable(),
-    beds: z.string().trim().max(160), base_price: z.coerce.number().int().min(1).max(10000000),
-    weekend_price: z.coerce.number().int().min(1).max(10000000), included_guests: z.coerce.number().int().min(1).max(20),
-    extra_guest_price: z.coerce.number().int().min(0).max(1000000), min_nights: z.coerce.number().int().min(1).max(30),
-    active: z.boolean(), amenities: z.array(z.string().trim().min(1).max(80)).max(30),
-  }).safeParse(req.body);
+const KINDS = ['cabana', 'domo', 'habitacion', 'departamento', 'casa', 'glamping', 'tinyhouse', 'camping'];
+const imgPath = z.string().max(300).regex(/^\/(uploads|media)\/[A-Za-z0-9_\-/]+\.(webp|jpg|jpeg|png)$/, 'Imagen inválida').refine((v) => !v.includes('..'), 'Imagen inválida');
+const cabinSchema = z.object({
+  name: z.string().trim().min(2).max(80), tagline: z.string().trim().max(160), description: z.string().trim().max(4000),
+  kind: z.enum(KINDS), bedrooms: z.coerce.number().int().min(0).max(20),
+  capacity: z.coerce.number().int().min(1).max(20), size_m2: z.coerce.number().int().min(0).max(1000).nullable(),
+  beds: z.string().trim().max(160), base_price: z.coerce.number().int().min(1).max(10000000),
+  weekend_price: z.coerce.number().int().min(1).max(10000000), included_guests: z.coerce.number().int().min(1).max(20),
+  extra_guest_price: z.coerce.number().int().min(0).max(1000000), min_nights: z.coerce.number().int().min(1).max(30),
+  active: z.boolean(), amenities: z.array(z.string().trim().min(1).max(80)).max(30),
+  images: z.array(imgPath).max(30),
+});
+const slugify = (s) => s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'alojamiento';
+
+router.post('/cabins', (req, res) => {
+  const p = cabinSchema.safeParse(req.body);
   if (!p.success) return bad(res, p);
   const d = p.data;
-  const r = db.prepare(`UPDATE cabins SET name=?, tagline=?, description=?, capacity=?, size_m2=?, beds=?, base_price=?, weekend_price=?,
-      included_guests=?, extra_guest_price=?, min_nights=?, active=?, amenities=?, updated_at=datetime('now') WHERE id = ?`)
-    .run(d.name, d.tagline, d.description, d.capacity, d.size_m2, d.beds, d.base_price, d.weekend_price, d.included_guests,
-      d.extra_guest_price, d.min_nights, d.active ? 1 : 0, JSON.stringify(d.amenities), Number(req.params.id));
+  let slug = slugify(d.name);
+  for (let i = 2; db.prepare('SELECT 1 FROM cabins WHERE slug = ?').get(slug); i++) slug = `${slugify(d.name)}-${i}`;
+  const sort = db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM cabins').get().n;
+  const r = db.prepare(`INSERT INTO cabins (slug, name, kind, tagline, description, capacity, size_m2, beds, bedrooms, amenities, images, base_price, weekend_price, included_guests, extra_guest_price, min_nights, active, sort)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(slug, d.name, d.kind, d.tagline, d.description, d.capacity, d.size_m2, d.beds, d.bedrooms, JSON.stringify(d.amenities), JSON.stringify(d.images),
+      d.base_price, d.weekend_price, d.included_guests, d.extra_guest_price, d.min_nights, d.active ? 1 : 0, sort);
+  audit(req.admin.email, 'cabin.create', { slug, name: d.name }, req.ip);
+  res.json({ id: Number(r.lastInsertRowid), slug });
+});
+
+router.put('/cabins/:id', (req, res) => {
+  const p = cabinSchema.safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const d = p.data;
+  const r = db.prepare(`UPDATE cabins SET name=?, tagline=?, description=?, kind=?, bedrooms=?, capacity=?, size_m2=?, beds=?, base_price=?, weekend_price=?,
+      included_guests=?, extra_guest_price=?, min_nights=?, active=?, amenities=?, images=?, updated_at=datetime('now') WHERE id = ?`)
+    .run(d.name, d.tagline, d.description, d.kind, d.bedrooms, d.capacity, d.size_m2, d.beds, d.base_price, d.weekend_price, d.included_guests,
+      d.extra_guest_price, d.min_nights, d.active ? 1 : 0, JSON.stringify(d.amenities), JSON.stringify(d.images), Number(req.params.id));
   if (!r.changes) return res.status(404).json({ error: 'No encontrada' });
   audit(req.admin.email, 'cabin.update', { id: req.params.id, ...d, description: undefined }, req.ip);
+  res.json({ ok: true });
+});
+
+router.delete('/cabins/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const used = db.prepare('SELECT COUNT(*) AS n FROM bookings WHERE cabin_id = ?').get(id).n;
+  if (used) return res.status(409).json({ error: 'Tiene reservas asociadas: en vez de eliminarlo, desmárcalo como "visible".' });
+  db.prepare('DELETE FROM cabins WHERE id = ?').run(id);
+  audit(req.admin.email, 'cabin.delete', { id }, req.ip);
+  res.json({ ok: true });
+});
+
+// ---------- Mi sitio (contenido y tema) ----------
+router.get('/content', (req, res) => res.json({ content: getContent(), fonts: FONT_NAMES, tenant: { name: currentTenant().name, slug: currentTenant().slug } }));
+router.put('/content', (req, res) => {
+  const r = saveContent(req.body);
+  if (r.error) return res.status(400).json({ error: r.error });
+  audit(req.admin.email, 'content.update', null, req.ip);
+  res.json({ ok: true });
+});
+
+// ---------- Fotos (biblioteca de medios del cliente) ----------
+const MAX_FILES = 400;
+const uploadDir = () => path.join(config.dataDir, 'uploads', currentTenant().slug);
+/** Tipo real por "firma" del archivo (no por su nombre). */
+function sniffImage(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+const FILE_RE = /^[a-f0-9]{24}\.(webp|jpg|png)$/;
+
+router.get('/media', (req, res) => {
+  const dir = uploadDir();
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => FILE_RE.test(f)) : [];
+  const list = files.map((f) => { const st = fs.statSync(path.join(dir, f)); return { url: `/uploads/${f}`, size: st.size, mtime: st.mtimeMs }; })
+    .sort((a, b) => b.mtime - a.mtime);
+  res.json(list);
+});
+
+router.post('/media', (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || !buf.length) return res.status(400).json({ error: 'Envía una imagen (JPG, PNG o WEBP) de hasta 6 MB.' });
+  const ext = sniffImage(buf);
+  if (!ext) return res.status(415).json({ error: 'El archivo no es una imagen JPG, PNG o WEBP válida.' });
+  const dir = uploadDir();
+  fs.mkdirSync(dir, { recursive: true });
+  if (fs.readdirSync(dir).length >= MAX_FILES) return res.status(409).json({ error: `Llegaste al máximo de ${MAX_FILES} fotos. Elimina algunas antes de subir más.` });
+  const name = `${crypto.randomBytes(12).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(dir, name), buf, { flag: 'wx' });
+  audit(req.admin.email, 'media.upload', { name, size: buf.length }, req.ip);
+  res.json({ url: `/uploads/${name}` });
+});
+
+router.delete('/media/:file', (req, res) => {
+  const f = String(req.params.file);
+  if (!FILE_RE.test(f)) return res.status(400).json({ error: 'Archivo inválido' });
+  const p = path.join(uploadDir(), f);
+  if (fs.existsSync(p)) fs.unlinkSync(p);
+  audit(req.admin.email, 'media.delete', { file: f }, req.ip);
   res.json({ ok: true });
 });
 
