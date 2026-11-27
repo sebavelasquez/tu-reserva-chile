@@ -1,0 +1,19 @@
+# Dependencias y datos locales
+node_modules/
+app/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Secretos
+.env
+!.env.example
+
+# Material de origen pesado (no se despliega)
+media_raw/
+*.avif
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

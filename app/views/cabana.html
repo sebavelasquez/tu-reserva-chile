@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+<meta name="cabin-slug" content="{{slug}}">
+<script src="/js/cabana.js" defer></script>
+</head>
+<body>
+{{> header}}
+<main id="main" class="cabin-page">
+  <div class="container cabin-hero-head">
+    <a class="back-results" href="/reservar" data-back hidden>← Volver a resultados</a>
+    <nav class="crumbs" aria-label="Ruta"><a href="/">Inicio</a> / <a href="/cabanas">Cabañas</a> / <span data-c="name"></span></nav>
+    <h1 class="cabin-title" data-c="title">Cargando…</h1>
+    <p class="cabin-sub" data-c="tagline"></p>
+    <div class="gallery" data-gallery></div>
+  </div>
+
+  <div class="container cabin-layout">
+    <div>
+      <div class="cabin-facts" data-facts></div>
+      <h2 class="h3">Sobre este alojamiento</h2>
+      <div class="prose" data-c="description"></div>
+      <h2 class="h3">Lo que incluye</h2>
+      <ul class="amenities" data-amenities></ul>
+      <div class="info-banner">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+        <p data-c="note"></p>
+      </div>
+    </div>
+
+    <aside class="book-card" aria-label="Reservar">
+      <div class="book-card__price"><strong data-c="price"></strong><span>/ noche</span></div>
+      <form data-search data-custom="1" class="field-group" autocomplete="off">
+        <div class="field-row">
+          <button type="button" class="field-btn" data-open="dates"><small>Llegada</small><span data-value="in">Agregar fecha</span></button>
+          <button type="button" class="field-btn" data-open="dates"><small>Salida</small><span data-value="out">Agregar fecha</span></button>
+        </div>
+        <button type="button" class="field-btn" data-open="guests"><small>Huéspedes</small><span class="is-set" data-value="guests">2 huéspedes</span></button>
+        <div class="popover popover--dates" data-pop="dates" hidden></div>
+        <div class="popover popover--guests" data-pop="guests" hidden>
+          <div class="stepper">
+            <div><strong>Huéspedes</strong><small>Desde 4 años. Menores de 4 no pagan.</small></div>
+            <div class="stepper__ctrl">
+              <button type="button" data-step="-1" aria-label="Quitar huésped">−</button>
+              <output data-guests-out>2</output>
+              <button type="button" data-step="1" aria-label="Agregar huésped">+</button>
+            </div>
+          </div>
+        </div>
+        <button type="submit" hidden></button>
+      </form>
+      <div data-quote aria-live="polite"></div>
+      <button type="button" class="btn btn--primary btn--lg btn--block" data-book>Elegir fechas</button>
+      <p class="note">No se te cobrará nada hasta pagar con Webpay.</p>
+    </aside>
+  </div>
+
+  <section class="section explore">
+    <div class="container">
+      <h2 class="display" data-reveal>Otros alojamientos</h2>
+      <div class="other-cabins" data-others></div>
+    </div>
+  </section>
+</main>
+{{> footer}}
+</body>
+</html>

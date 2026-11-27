@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+<script src="/js/reservar.js" defer></script>
+</head>
+<body class="page-booking">
+{{> header}}
+<main id="main" class="booking-page">
+  <div class="container">
+    <ol class="steps" data-steps aria-label="Pasos de la reserva">
+      <li data-step-ind="1" class="is-current">Fechas y alojamiento</li>
+      <li data-step-ind="2">Extras y promociones</li>
+      <li data-step-ind="3">Tus datos y pago</li>
+    </ol>
+
+    <div class="booking-layout">
+      <div>
+        <!-- Paso 1 -->
+        <section class="panel" data-step="1" aria-labelledby="s1-title">
+          <h1 class="panel__title" id="s1-title">¿Cuándo nos visitas?</h1>
+          <p class="panel__sub">Elige tus fechas y la cantidad de huéspedes para ver la disponibilidad.</p>
+          <form class="search-inline" data-search data-custom="1" autocomplete="off">
+            <button type="button" class="search-pill__field" data-open="dates"><span class="search-pill__label">Llegada</span><span class="search-pill__value" data-value="in">Agregar fecha</span></button>
+            <button type="button" class="search-pill__field" data-open="dates"><span class="search-pill__label">Salida</span><span class="search-pill__value" data-value="out">Agregar fecha</span></button>
+            <button type="button" class="search-pill__field" data-open="guests"><span class="search-pill__label">Huéspedes</span><span class="search-pill__value is-set" data-value="guests">2 huéspedes</span></button>
+            <button class="search-pill__submit" type="submit" aria-label="Buscar disponibilidad">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Buscar</span>
+            </button>
+            <div class="popover popover--dates" data-pop="dates" hidden></div>
+            <div class="popover popover--guests" data-pop="guests" hidden>
+              <div class="stepper">
+                <div><strong>Huéspedes</strong><small>Desde 4 años. Menores de 4 no pagan.</small></div>
+                <div class="stepper__ctrl">
+                  <button type="button" data-step="-1" aria-label="Quitar huésped">−</button>
+                  <output data-guests-out>2</output>
+                  <button type="button" data-step="1" aria-label="Agregar huésped">+</button>
+                </div>
+              </div>
+            </div>
+          </form>
+          <div data-results aria-live="polite"></div>
+        </section>
+
+        <!-- Paso 2 -->
+        <section class="panel" data-step="2" hidden aria-labelledby="s2-title">
+          <h2 class="panel__title" id="s2-title">Hazlo inolvidable</h2>
+          <p class="panel__sub">Agrega extras a tu estadía. Las promociones disponibles para tus fechas aparecen primero.</p>
+          <div class="extra-list" data-extras></div>
+          <div class="step-actions">
+            <button type="button" class="btn btn--outline" data-go="1">← Cambiar alojamiento</button>
+            <button type="button" class="btn btn--primary btn--lg" data-go="3">Continuar</button>
+          </div>
+        </section>
+
+        <!-- Paso 3 -->
+        <section class="panel" data-step="3" hidden aria-labelledby="s3-title">
+          <h2 class="panel__title" id="s3-title">Tus datos</h2>
+          <p class="panel__sub">Te enviaremos la confirmación a tu email.</p>
+          <form data-guest novalidate>
+            <div class="form-grid">
+              <div class="field full"><label for="g-name">Nombre y apellido</label><input id="g-name" name="name" required maxlength="100" autocomplete="name"></div>
+              <div class="field"><label for="g-email">Email</label><input id="g-email" name="email" type="email" required maxlength="150" autocomplete="email"></div>
+              <div class="field"><label for="g-country">País</label><select id="g-country" name="country" required autocomplete="country-name"></select></div>
+              <div class="field"><label for="g-phone">Teléfono / WhatsApp</label><div class="phone-row"><input name="dial" aria-label="Código de país" maxlength="5" value="+56" inputmode="tel"><input id="g-phone" name="phone" type="tel" required maxlength="16" placeholder="9 1234 5678" autocomplete="tel-national"></div></div>
+              <div class="field"><label for="g-rut">RUT / DNI <small>(opcional)</small></label><input id="g-rut" name="rut" maxlength="20" placeholder="12.345.678-9"></div>
+              <div class="field full"><label for="g-notes">Comentarios <small>(hora estimada de llegada, niños menores de 4, etc.)</small></label><textarea id="g-notes" name="notes" maxlength="1000"></textarea></div>
+              <div class="field full"><label id="pay-label">Método de pago</label><div class="pay-methods" role="radiogroup" aria-labelledby="pay-label" data-pay-methods></div></div>
+              <div class="hp" aria-hidden="true"><label for="g-web">No completar</label><input id="g-web" name="website" tabindex="-1" autocomplete="off"></div>
+              <label class="check full"><input type="checkbox" name="acceptTerms" required> <span>Acepto las <a href="/condiciones" target="_blank">condiciones de reserva y cancelación</a>.</span></label>
+            </div>
+            <div data-pay-status aria-live="polite"></div>
+            <div class="step-actions">
+              <button type="button" class="btn btn--outline" data-go="2">← Volver a extras</button>
+              <button type="submit" class="btn btn--primary btn--lg" data-pay>Continuar al pago</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <aside class="panel summary" aria-label="Resumen de tu reserva" data-summary>
+        <p class="summary__empty">Elige fechas y un alojamiento para ver el resumen.</p>
+      </aside>
+    </div>
+  </div>
+</main>
+{{> footer}}
+</body>
+</html>

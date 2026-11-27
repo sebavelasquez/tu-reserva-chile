@@ -1,0 +1,54 @@
+'use strict';
+// Mercado Pago Checkout Pro vía API REST (sin SDK). Nunca se confía en los parámetros de
+// retorno: siempre se consulta el pago a la API de Mercado Pago antes de confirmar.
+const crypto = require('node:crypto');
+const config = require('./config');
+
+const API = 'https://api.mercadopago.com';
+const enabled = () => !!config.mercadopago.accessToken;
+const isTest = () => config.mercadopago.accessToken.startsWith('TEST-');
+
+async function mp(path, { method = 'GET', body, idempotencyKey } = {}) {
+  const res = await fetch(API + path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${config.mercadopago.accessToken}`,
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && (data.message || data.error)) || `Mercado Pago respondió ${res.status}`);
+  return data;
+}
+
+/** Crea la preferencia de pago y devuelve la URL a la que se redirige al huésped. */
+async function createPreference(b, cabinName) {
+  const base = config.baseUrl;
+  const pref = await mp('/checkout/preferences', {
+    method: 'POST',
+    idempotencyKey: `pref-${b.code}`,
+    body: {
+      items: [{ id: b.code, title: `Reserva ${cabinName} · ${b.nights} noche(s)`, quantity: 1, unit_price: b.total, currency_id: 'CLP' }],
+      payer: { name: b.guest_name, email: b.guest_email },
+      external_reference: b.code,
+      back_urls: { success: `${base}/api/mp/return`, failure: `${base}/api/mp/return`, pending: `${base}/api/mp/return` },
+      auto_return: 'approved',
+      binary_mode: true, // sólo aprobado o rechazado (sin pagos "pendientes" en efectivo)
+      statement_descriptor: 'CABANASCONGUILLIO',
+      expires: true,
+      expiration_date_to: b.expires_at,
+      ...(base.startsWith('https://') ? { notification_url: `${base}/api/mp/webhook` } : {}),
+    },
+  });
+  return isTest() && pref.sandbox_init_point ? pref.sandbox_init_point : pref.init_point;
+}
+
+const getPayment = (id) => mp(`/v1/payments/${encodeURIComponent(id)}`);
+const refund = (id, amount) => mp(`/v1/payments/${encodeURIComponent(id)}/refunds`, {
+  method: 'POST', body: { amount }, idempotencyKey: crypto.randomUUID(),
+});
+
+module.exports = { enabled, createPreference, getPayment, refund };

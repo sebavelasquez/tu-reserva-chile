@@ -1,0 +1,336 @@
+'use strict';
+const express = require('express');
+const crypto = require('node:crypto');
+const { z } = require('zod');
+const rateLimit = require('express-rate-limit');
+const { db, tx, audit } = require('../db');
+const core = require('../booking-core');
+const auth = require('../auth');
+const webpay = require('../webpay');
+const mercadopago = require('../mercadopago');
+const { sendConfirmation } = require('./payments');
+const { isValidDate, addDays, diffDays, todayChile } = require('../dates');
+
+const router = express.Router();
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false,
+  skipSuccessfulRequests: true, message: { error: 'Demasiados intentos fallidos. Espera 15 minutos.' },
+});
+
+// Las respuestas del panel nunca se guardan en caché.
+router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+const dateStr = z.string().refine(isValidDate, 'Fecha inválida');
+const bad = (res, p) => res.status(400).json({ error: p.error.issues.map((i) => `${i.path.join('.') || 'dato'}: ${i.message}`).join(' · ') });
+
+// ---------- Sesión ----------
+router.post('/login', loginLimiter, async (req, res) => {
+  const p = z.object({ email: z.string().max(150), password: z.string().max(200) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
+  const admin = await auth.verifyLogin(p.data.email, p.data.password);
+  if (!admin) {
+    audit('anon', 'login.failed', { email: p.data.email.slice(0, 100) }, req.ip);
+    return res.status(401).json({ error: 'Email o contraseña incorrectos' });
+  }
+  const csrf = auth.createSession(res, admin.id, req.ip);
+  audit(admin.email, 'login.ok', null, req.ip);
+  res.json({ email: admin.email, csrf });
+});
+
+router.get('/me', (req, res) => {
+  const s = auth.loadSession(req);
+  if (!s) return res.status(401).json({ error: 'No autorizado' });
+  res.json({ email: s.email, csrf: s.csrf });
+});
+
+router.use(auth.requireAdmin);
+
+router.post('/logout', (req, res) => {
+  auth.destroySession(req, res);
+  res.json({ ok: true });
+});
+
+router.post('/password', async (req, res) => {
+  const p = z.object({ current: z.string().max(200), next: z.string().max(200) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
+  const err = await auth.changePassword(req.admin.id, p.data.current, p.data.next);
+  if (err) return res.status(400).json({ error: err });
+  audit(req.admin.email, 'password.changed', null, req.ip);
+  auth.destroySession(req, res);
+  res.json({ ok: true });
+});
+
+// ---------- Dashboard ----------
+router.get('/dashboard', (req, res) => {
+  core.expirePending();
+  const today = todayChile();
+  const month = today.slice(0, 7);
+  const arrivals = db.prepare(`SELECT b.id, b.code, b.check_in, b.check_out, b.guests, b.guest_name, b.guest_phone, b.total, b.status, c.name AS cabin
+     FROM bookings b JOIN cabins c ON c.id = b.cabin_id
+     WHERE b.status IN ('paid','manual') AND b.check_out >= ? ORDER BY b.check_in LIMIT 12`).all(today);
+  const stats = {
+    revenueMonth: db.prepare(`SELECT COALESCE(SUM(total),0) AS n FROM bookings WHERE status = 'paid' AND substr(paid_at,1,7) = ?`).get(month).n,
+    bookingsMonth: db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE status IN ('paid','manual') AND substr(check_in,1,7) = ?`).get(month).n,
+    inHouse: db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE status IN ('paid','manual') AND check_in <= ? AND check_out > ?`).get(today, today).n,
+    pending: db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE status = 'pending' AND payment_method != 'transfer'`).get().n,
+    transfersPending: db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE status = 'pending' AND payment_method = 'transfer'`).get().n,
+    unreadMessages: db.prepare('SELECT COUNT(*) AS n FROM messages WHERE read = 0').get().n,
+    needsRefund: db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE webpay_status = 'NEEDS_MANUAL_REFUND'`).get().n,
+  };
+  res.json({ today, stats, arrivals, webpayEnv: webpay.environment(), mpEnabled: mercadopago.enabled() });
+});
+
+// ---------- Reservas ----------
+router.get('/bookings', (req, res) => {
+  core.expirePending();
+  const where = [];
+  const args = [];
+  const status = String(req.query.status || '');
+  if (status === 'active') where.push("b.status IN ('paid','manual','pending')");
+  else if (/^[a-z]{3,10}$/.test(status)) { where.push('b.status = ?'); args.push(status); }
+  if (isValidDate(req.query.from)) { where.push('b.check_out > ?'); args.push(req.query.from); }
+  if (isValidDate(req.query.to)) { where.push('b.check_in < ?'); args.push(req.query.to); }
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q) { where.push('(b.code LIKE ? OR b.guest_name LIKE ? OR b.guest_email LIKE ? OR b.guest_phone LIKE ?)'); args.push(...Array(4).fill(`%${q}%`)); }
+  const rows = db.prepare(`SELECT b.id, b.code, b.check_in, b.check_out, b.nights, b.guests, b.guest_name, b.guest_email, b.guest_phone, b.total, b.status, b.source, b.created_at, b.webpay_status, c.name AS cabin
+     FROM bookings b JOIN cabins c ON c.id = b.cabin_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+     ORDER BY b.check_in DESC LIMIT 300`).all(...args);
+  res.json(rows);
+});
+
+router.get('/bookings/:id', (req, res) => {
+  const b = db.prepare('SELECT b.*, c.name AS cabin FROM bookings b JOIN cabins c ON c.id = b.cabin_id WHERE b.id = ?').get(Number(req.params.id));
+  if (!b) return res.status(404).json({ error: 'No encontrada' });
+  b.extras = db.prepare('SELECT name, qty, unit_price, total FROM booking_extras WHERE booking_id = ?').all(b.id);
+  delete b.public_token;
+  res.json(b);
+});
+
+router.post('/bookings', (req, res) => {
+  const p = z.object({
+    cabinId: z.coerce.number().int().positive(), checkIn: dateStr, checkOut: dateStr,
+    guests: z.coerce.number().int().min(1).max(20), name: z.string().trim().min(2).max(100),
+    email: z.string().trim().max(150).optional().or(z.literal('')), phone: z.string().trim().max(25).optional().or(z.literal('')),
+    total: z.coerce.number().int().min(0).max(100000000), notes: z.string().trim().max(1000).optional().or(z.literal('')),
+  }).safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const d = p.data;
+  const cabin = core.getCabinById(d.cabinId);
+  if (!cabin) return res.status(404).json({ error: 'Cabaña no existe' });
+  const nights = diffDays(d.checkIn, d.checkOut);
+  if (nights < 1 || nights > 120) return res.status(400).json({ error: 'Rango de fechas inválido' });
+  core.expirePending();
+  try {
+    const id = tx(() => {
+      if (!core.isAvailable(cabin.id, d.checkIn, d.checkOut)) throw new core.BookingError('La cabaña no está disponible en esas fechas.', 409);
+      const code = 'AD' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
+      const r = db.prepare(`INSERT INTO bookings (code, public_token, cabin_id, check_in, check_out, nights, guests, guest_name, guest_email, guest_phone, notes, lodging_total, extras_total, total, status, source, payment_method)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,'manual','admin','manual')`)
+        .run(code, crypto.randomBytes(24).toString('base64url'), cabin.id, d.checkIn, d.checkOut, nights, d.guests, d.name, d.email || '', d.phone || '', d.notes || null, d.total, d.total);
+      return Number(r.lastInsertRowid);
+    });
+    audit(req.admin.email, 'booking.manual.create', { id, cabin: cabin.slug, ...d }, req.ip);
+    res.json({ id });
+  } catch (e) {
+    if (e instanceof core.BookingError) return res.status(e.status).json({ error: e.message });
+    throw e;
+  }
+});
+
+router.post('/bookings/:id/cancel', (req, res) => {
+  const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(Number(req.params.id));
+  if (!b) return res.status(404).json({ error: 'No encontrada' });
+  if (!['manual', 'pending', 'paid'].includes(b.status)) return res.status(400).json({ error: 'Esta reserva no se puede cancelar.' });
+  db.prepare("UPDATE bookings SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?").run(b.id);
+  audit(req.admin.email, 'booking.cancel', { code: b.code, prev: b.status }, req.ip);
+  res.json({ ok: true, note: b.status === 'paid' ? 'Reserva cancelada. El pago NO se devolvió automáticamente: usa "Reembolsar" si corresponde.' : undefined });
+});
+
+router.post('/bookings/:id/confirm-payment', (req, res) => {
+  const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(Number(req.params.id));
+  if (!b) return res.status(404).json({ error: 'No encontrada' });
+  if (b.payment_method !== 'transfer' || !['pending', 'expired', 'cancelled'].includes(b.status)) {
+    return res.status(400).json({ error: 'Sólo se confirman manualmente reservas por transferencia pendientes.' });
+  }
+  const ok = tx(() => {
+    if (!core.isAvailable(b.cabin_id, b.check_in, b.check_out, { ignoreBookingId: b.id })) return false;
+    db.prepare("UPDATE bookings SET status = 'paid', expires_at = NULL, paid_at = ?, webpay_status = 'TRANSFER_CONFIRMED', updated_at = datetime('now') WHERE id = ?")
+      .run(new Date().toISOString(), b.id);
+    return true;
+  });
+  if (!ok) return res.status(409).json({ error: 'Las fechas ya fueron tomadas por otra reserva. Contacta al huésped.' });
+  audit(req.admin.email, 'booking.transfer.confirmed', { code: b.code, total: b.total }, req.ip);
+  sendConfirmation(b.id);
+  res.json({ ok: true });
+});
+
+router.post('/bookings/:id/refund', async (req, res) => {
+  const p = z.object({ amount: z.coerce.number().int().positive() }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Monto inválido' });
+  const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(Number(req.params.id));
+  const refundable = b && ['paid', 'cancelled', 'failed'].includes(b.status) && (
+    (b.payment_method === 'webpay' && b.webpay_token && (b.webpay_auth_code || b.webpay_status === 'NEEDS_MANUAL_REFUND'))
+    || (b.payment_method === 'mercadopago' && b.mp_payment_id));
+  if (!refundable) return res.status(400).json({ error: 'Esta reserva no tiene un pago online reembolsable (las transferencias se devuelven manualmente).' });
+  if (p.data.amount > b.total) return res.status(400).json({ error: 'El monto supera el total pagado.' });
+  try {
+    const r = b.payment_method === 'mercadopago'
+      ? await mercadopago.refund(b.mp_payment_id, p.data.amount)
+      : await webpay.refund(b.webpay_token, p.data.amount);
+    db.prepare("UPDATE bookings SET status = ?, webpay_status = ?, updated_at = datetime('now') WHERE id = ?")
+      .run(p.data.amount === b.total ? 'refunded' : b.status, `REFUND_${r.type || r.status || 'OK'}`, b.id);
+    audit(req.admin.email, 'booking.refund', { code: b.code, amount: p.data.amount, method: b.payment_method }, req.ip);
+    res.json({ ok: true });
+  } catch (e) {
+    audit(req.admin.email, 'booking.refund.failed', { code: b.code, error: e.message }, req.ip);
+    res.status(502).json({ error: 'La pasarela rechazó el reembolso: ' + e.message });
+  }
+});
+
+// ---------- Calendario y bloqueos ----------
+router.get('/calendar', (req, res) => {
+  core.expirePending();
+  const from = isValidDate(req.query.from) ? req.query.from : todayChile();
+  const days = Math.min(62, Math.max(7, Number(req.query.days) || 31));
+  const to = addDays(from, days);
+  const cabins = core.listCabins({ includeInactive: true }).map((c) => ({ id: c.id, name: c.name, active: c.active }));
+  const now = new Date().toISOString();
+  const bookings = db.prepare(`SELECT id, cabin_id, code, check_in, check_out, guest_name, status, guests FROM bookings
+     WHERE status IN ('paid','manual','pending') AND (status != 'pending' OR expires_at > ?) AND check_in < ? AND check_out > ?`).all(now, to, from);
+  const blocks = db.prepare('SELECT * FROM blocks WHERE start_date < ? AND end_date > ?').all(to, from);
+  res.json({ from, to, days, cabins, bookings, blocks });
+});
+
+router.post('/blocks', (req, res) => {
+  const p = z.object({
+    cabinIds: z.array(z.coerce.number().int().positive()).min(1).max(50),
+    start: dateStr, end: dateStr, reason: z.string().trim().max(200).optional().or(z.literal('')),
+  }).safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const { cabinIds, start, end, reason } = p.data;
+  if (end <= start || diffDays(start, end) > 400) return res.status(400).json({ error: 'Rango inválido: la fecha final es el día en que vuelve a estar disponible.' });
+  const ins = db.prepare('INSERT INTO blocks (cabin_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)');
+  tx(() => cabinIds.forEach((id) => ins.run(id, start, end, reason || '')));
+  audit(req.admin.email, 'block.create', p.data, req.ip);
+  res.json({ ok: true });
+});
+
+router.delete('/blocks/:id', (req, res) => {
+  const r = db.prepare('DELETE FROM blocks WHERE id = ?').run(Number(req.params.id));
+  audit(req.admin.email, 'block.delete', { id: req.params.id }, req.ip);
+  res.json({ ok: r.changes > 0 });
+});
+
+// ---------- Cabañas ----------
+router.get('/cabins', (req, res) => res.json(core.listCabins({ includeInactive: true })));
+
+router.put('/cabins/:id', (req, res) => {
+  const p = z.object({
+    name: z.string().trim().min(2).max(80), tagline: z.string().trim().max(160), description: z.string().trim().max(4000),
+    capacity: z.coerce.number().int().min(1).max(20), size_m2: z.coerce.number().int().min(0).max(1000).nullable(),
+    beds: z.string().trim().max(160), base_price: z.coerce.number().int().min(1).max(10000000),
+    weekend_price: z.coerce.number().int().min(1).max(10000000), included_guests: z.coerce.number().int().min(1).max(20),
+    extra_guest_price: z.coerce.number().int().min(0).max(1000000), min_nights: z.coerce.number().int().min(1).max(30),
+    active: z.boolean(), amenities: z.array(z.string().trim().min(1).max(80)).max(30),
+  }).safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const d = p.data;
+  const r = db.prepare(`UPDATE cabins SET name=?, tagline=?, description=?, capacity=?, size_m2=?, beds=?, base_price=?, weekend_price=?,
+      included_guests=?, extra_guest_price=?, min_nights=?, active=?, amenities=?, updated_at=datetime('now') WHERE id = ?`)
+    .run(d.name, d.tagline, d.description, d.capacity, d.size_m2, d.beds, d.base_price, d.weekend_price, d.included_guests,
+      d.extra_guest_price, d.min_nights, d.active ? 1 : 0, JSON.stringify(d.amenities), Number(req.params.id));
+  if (!r.changes) return res.status(404).json({ error: 'No encontrada' });
+  audit(req.admin.email, 'cabin.update', { id: req.params.id, ...d, description: undefined }, req.ip);
+  res.json({ ok: true });
+});
+
+// ---------- Temporadas / precios especiales ----------
+router.get('/rates', (req, res) => {
+  res.json(db.prepare('SELECT r.*, c.name AS cabin FROM rates r LEFT JOIN cabins c ON c.id = r.cabin_id ORDER BY start_date DESC').all());
+});
+router.post('/rates', (req, res) => {
+  const p = z.object({
+    cabinId: z.coerce.number().int().positive().nullable(), name: z.string().trim().max(80),
+    start: dateStr, end: dateStr, price: z.coerce.number().int().min(1).max(10000000),
+    minNights: z.coerce.number().int().min(1).max(30).nullable(),
+  }).safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const d = p.data;
+  if (d.end < d.start) return res.status(400).json({ error: 'La fecha final debe ser posterior a la inicial.' });
+  db.prepare('INSERT INTO rates (cabin_id, name, start_date, end_date, price, min_nights) VALUES (?,?,?,?,?,?)')
+    .run(d.cabinId, d.name, d.start, d.end, d.price, d.minNights);
+  audit(req.admin.email, 'rate.create', d, req.ip);
+  res.json({ ok: true });
+});
+router.delete('/rates/:id', (req, res) => {
+  db.prepare('DELETE FROM rates WHERE id = ?').run(Number(req.params.id));
+  audit(req.admin.email, 'rate.delete', { id: req.params.id }, req.ip);
+  res.json({ ok: true });
+});
+
+// ---------- Extras / promociones ----------
+const extraSchema = z.object({
+  name: z.string().trim().min(2).max(80), description: z.string().trim().max(400),
+  price: z.coerce.number().int().min(1).max(10000000), compare_price: z.coerce.number().int().min(0).max(10000000).nullable(),
+  pricing: z.enum(['per_stay', 'per_night', 'nightly_qty']), max_qty: z.coerce.number().int().min(1).max(20),
+  min_nights: z.coerce.number().int().min(1).max(30), valid_from: dateStr.nullable(), valid_to: dateStr.nullable(),
+  is_promo: z.boolean(), active: z.boolean(), sort: z.coerce.number().int().min(0).max(999),
+  image: z.string().regex(/^\/media\/[A-Za-z0-9_\-/]+\.(webp|jpg|png)$/).nullable(),
+});
+const extraArgs = (d) => [d.name, d.description, d.price, d.compare_price || null, d.pricing, d.max_qty, d.min_nights, d.valid_from, d.valid_to, d.is_promo ? 1 : 0, d.active ? 1 : 0, d.sort, d.image];
+
+router.get('/extras', (req, res) => res.json(core.listExtras({ includeInactive: true })));
+router.post('/extras', (req, res) => {
+  const p = extraSchema.safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const r = db.prepare(`INSERT INTO extras (name, description, price, compare_price, pricing, max_qty, min_nights, valid_from, valid_to, is_promo, active, sort, image)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(...extraArgs(p.data));
+  audit(req.admin.email, 'extra.create', p.data, req.ip);
+  res.json({ id: Number(r.lastInsertRowid) });
+});
+router.put('/extras/:id', (req, res) => {
+  const p = extraSchema.safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const r = db.prepare(`UPDATE extras SET name=?, description=?, price=?, compare_price=?, pricing=?, max_qty=?, min_nights=?, valid_from=?, valid_to=?, is_promo=?, active=?, sort=?, image=? WHERE id = ?`)
+    .run(...extraArgs(p.data), Number(req.params.id));
+  if (!r.changes) return res.status(404).json({ error: 'No encontrado' });
+  audit(req.admin.email, 'extra.update', { id: req.params.id, ...p.data }, req.ip);
+  res.json({ ok: true });
+});
+router.delete('/extras/:id', (req, res) => {
+  db.prepare('DELETE FROM extras WHERE id = ?').run(Number(req.params.id));
+  audit(req.admin.email, 'extra.delete', { id: req.params.id }, req.ip);
+  res.json({ ok: true });
+});
+
+// ---------- Ajustes ----------
+const SETTINGS_SCHEMA = z.object({
+  hold_minutes: z.coerce.number().int().min(10).max(60),
+  max_nights: z.coerce.number().int().min(1).max(120),
+  min_advance_days: z.coerce.number().int().min(0).max(60),
+  check_in_time: z.string().regex(/^\d{2}:\d{2}$/), check_out_time: z.string().regex(/^\d{2}:\d{2}$/),
+  whatsapp: z.string().regex(/^\d{8,15}$/), phone: z.string().trim().max(30), email: z.string().trim().email(),
+  address: z.string().trim().max(200), booking_note: z.string().trim().max(600),
+  pay_webpay: z.enum(['0', '1']), pay_mercadopago: z.enum(['0', '1']), pay_transfer: z.enum(['0', '1']),
+  transfer_hours: z.coerce.number().int().min(1).max(72), transfer_info: z.string().trim().max(800),
+});
+router.get('/settings', (req, res) => res.json({ ...core.getSettings(), _mpEnabled: mercadopago.enabled(), _webpayEnv: webpay.environment() }));
+router.put('/settings', (req, res) => {
+  const p = SETTINGS_SCHEMA.safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const up = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  tx(() => Object.entries(p.data).forEach(([k, v]) => up.run(k, String(v))));
+  audit(req.admin.email, 'settings.update', p.data, req.ip);
+  res.json({ ok: true });
+});
+
+// ---------- Mensajes y auditoría ----------
+router.get('/messages', (req, res) => res.json(db.prepare('SELECT * FROM messages ORDER BY id DESC LIMIT 200').all()));
+router.post('/messages/:id/read', (req, res) => {
+  db.prepare('UPDATE messages SET read = 1 WHERE id = ?').run(Number(req.params.id));
+  res.json({ ok: true });
+});
+router.get('/audit', (req, res) => res.json(db.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT 200').all()));
+
+module.exports = router;

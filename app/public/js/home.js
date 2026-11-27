@@ -1,0 +1,28 @@
+document.addEventListener('DOMContentLoaded', async () => {
+  'use strict';
+  const { $, api, cabinCard, clp, initHScroll, observeReveals } = window.CC;
+
+  const list = $('[data-cabins-list]');
+  try {
+    const cabins = await api('/api/cabins');
+    list.innerHTML = cabins.map((c) => cabinCard(c)).join('');
+  } catch {
+    list.innerHTML = '<p class="container">No pudimos cargar los alojamientos. <a href="/cabanas">Ver cabañas</a></p>';
+  }
+  initHScroll($('[data-hscroll]'));
+
+  try {
+    const extras = await api('/api/extras');
+    const promo = extras.find((e) => e.is_promo);
+    if (promo) {
+      const box = $('[data-promo]');
+      $('[data-promo-title]', box).textContent = promo.name.replace(/^Promo:\s*/i, '');
+      $('[data-promo-desc]', box).textContent = promo.description;
+      $('[data-promo-price]', box).textContent = clp(promo.price);
+      $('[data-promo-compare]', box).textContent = promo.compare_price ? clp(promo.compare_price) : '';
+      if (promo.image) $('[data-promo-img]', box).src = promo.image;
+      box.hidden = false;
+      observeReveals(box);
+    }
+  } catch { /* sin promo */ }
+});

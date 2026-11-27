@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{title}} | Cabañas Conguillío</title>
+<link rel="icon" href="/media/logo.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/admin.css">
+<script src="/js/core.js" defer></script>
+<script src="/js/admin.js" defer></script>
+</head>
+<body class="admin">
+  <!-- Login -->
+  <main class="login" data-view="login" hidden>
+    <form class="login__card" data-login>
+      <img src="/media/logo.png" alt="" width="72" height="72">
+      <h1>Panel de administración</h1>
+      <p>Cabañas Conguillío</p>
+      <div class="field"><label for="l-email">Email</label><input id="l-email" name="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="l-pass">Contraseña</label><input id="l-pass" name="password" type="password" autocomplete="current-password" required></div>
+      <div data-login-status aria-live="polite"></div>
+      <button class="btn btn--primary btn--lg btn--block" type="submit">Ingresar</button>
+      <a class="login__back" href="/">← Volver al sitio</a>
+    </form>
+  </main>
+
+  <!-- App -->
+  <div class="app" data-view="app" hidden>
+    <aside class="side">
+      <a class="side__brand" href="/" target="_blank" rel="noopener"><img src="/media/logo.png" alt="" width="40" height="40"><span>Conguillío<br><small>Administración</small></span></a>
+      <nav class="side__nav" aria-label="Secciones del panel">
+        <button type="button" data-tab="dashboard" class="is-active">Resumen</button>
+        <button type="button" data-tab="calendar">Calendario</button>
+        <button type="button" data-tab="bookings">Reservas</button>
+        <button type="button" data-tab="cabins">Cabañas y precios</button>
+        <button type="button" data-tab="rates">Temporadas</button>
+        <button type="button" data-tab="extras">Extras y promos</button>
+        <button type="button" data-tab="messages">Mensajes <span class="pill" data-unread hidden></span></button>
+        <button type="button" data-tab="settings">Ajustes</button>
+      </nav>
+      <div class="side__foot">
+        <span data-me></span>
+        <button type="button" class="btn btn--outline btn--sm" data-logout>Cerrar sesión</button>
+      </div>
+    </aside>
+    <main class="main" id="main">
+      <div class="env-banner" data-env hidden>Webpay en modo <strong>integración (pruebas)</strong>: los pagos no son reales.</div>
+      <div data-panel></div>
+    </main>
+  </div>
+
+  <dialog class="modal" data-modal>
+    <form method="dialog" class="modal__inner" data-modal-form>
+      <div class="modal__head"><h2 data-modal-title></h2><button type="button" class="modal__x" data-modal-close aria-label="Cerrar">✕</button></div>
+      <div class="modal__body" data-modal-body></div>
+      <div class="modal__foot" data-modal-foot></div>
+    </form>
+  </dialog>
+  <div class="toast" data-toast role="status" aria-live="polite" hidden></div>
+</body>
+</html>

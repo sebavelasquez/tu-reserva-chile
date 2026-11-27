@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "conguillio", "runtimeExecutable": "node", "runtimeArgs": ["--watch", "app/server.js"], "port": 3000 }
+  ]
+}
