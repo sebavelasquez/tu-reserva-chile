@@ -25,8 +25,8 @@ async function mp(path, { method = 'GET', body, idempotencyKey } = {}) {
 }
 
 /** Crea la preferencia de pago y devuelve la URL a la que se redirige al huésped. */
-async function createPreference(b, cabinName) {
-  const base = config.baseUrl;
+/** base: URL del sitio del cliente (https://dominio), para las URLs de retorno. */
+async function createPreference(b, cabinName, base) {
   const pref = await mp('/checkout/preferences', {
     method: 'POST',
     idempotencyKey: `pref-${b.code}`,

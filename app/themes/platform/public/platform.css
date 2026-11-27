@@ -1,0 +1,10 @@
+:root { --navy: #0b2545; --blue: #397dcf; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Nunito Sans', system-ui, sans-serif; background: linear-gradient(160deg, var(--navy), #13406f); color: #fff; min-height: 100svh; }
+.p-hero { max-width: 860px; margin: 0 auto; padding: 18vh 24px 48px; }
+.p-eyebrow { text-transform: uppercase; letter-spacing: .22em; font-weight: 800; font-size: 13px; color: #9cc3f5; }
+h1 { font-weight: 300; font-size: clamp(36px, 6vw, 64px); line-height: 1.05; margin: 12px 0 20px; }
+h1 strong { font-weight: 800; }
+.p-lead { font-size: 19px; line-height: 1.6; color: rgba(255,255,255,.85); max-width: 640px; }
+.p-soon { margin-top: 40px; font-weight: 700; }
+.p-soon a { color: #9cc3f5; }

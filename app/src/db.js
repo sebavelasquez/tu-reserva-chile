@@ -1,77 +1,72 @@
 'use strict';
+// Base de datos POR CLIENTE: un archivo SQLite por tenant (DATA_DIR/tenants/<slug>.db).
+// `db` es un proxy que siempre apunta a la base del cliente de la petición actual.
 const path = require('node:path');
 const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
 const config = require('./config');
+const { currentTenant } = require('./tenancy');
 
-fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
-const db = new DatabaseSync(config.dbPath);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-
-db.exec(`
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cabins (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   slug TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
-  kind TEXT NOT NULL DEFAULT 'cabana',          -- cabana | domo
+  kind TEXT NOT NULL DEFAULT 'cabana',          -- cabana | domo | ...
   tagline TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
   capacity INTEGER NOT NULL,
   size_m2 INTEGER,
   beds TEXT NOT NULL DEFAULT '',
   bedrooms INTEGER NOT NULL DEFAULT 1,
-  amenities TEXT NOT NULL DEFAULT '[]',         -- JSON array of strings
-  images TEXT NOT NULL DEFAULT '[]',            -- JSON array of paths
+  amenities TEXT NOT NULL DEFAULT '[]',
+  images TEXT NOT NULL DEFAULT '[]',
   base_price INTEGER NOT NULL,                  -- CLP por noche (dom-jue)
   weekend_price INTEGER NOT NULL,               -- CLP por noche (vie-sáb)
   included_guests INTEGER NOT NULL DEFAULT 2,
-  extra_guest_price INTEGER NOT NULL DEFAULT 0, -- CLP por huésped adicional por noche
+  extra_guest_price INTEGER NOT NULL DEFAULT 0,
   min_nights INTEGER NOT NULL DEFAULT 1,
   active INTEGER NOT NULL DEFAULT 1,
   sort INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
 CREATE TABLE IF NOT EXISTS extras (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
-  price INTEGER NOT NULL,                        -- CLP
-  compare_price INTEGER,                         -- precio normal tachado (promos)
-  pricing TEXT NOT NULL DEFAULT 'per_stay',      -- per_stay | per_night | nightly_qty (el huésped elige cuántas noches)
+  price INTEGER NOT NULL,
+  compare_price INTEGER,
+  pricing TEXT NOT NULL DEFAULT 'per_stay',      -- per_stay | per_night | nightly_qty
   max_qty INTEGER NOT NULL DEFAULT 1,
-  min_nights INTEGER NOT NULL DEFAULT 1,         -- condición de la promo
-  valid_from TEXT,                               -- YYYY-MM-DD (check-in desde)
-  valid_to TEXT,                                 -- YYYY-MM-DD (check-in hasta)
+  min_nights INTEGER NOT NULL DEFAULT 1,
+  valid_from TEXT,
+  valid_to TEXT,
   is_promo INTEGER NOT NULL DEFAULT 0,
   image TEXT,
   active INTEGER NOT NULL DEFAULT 1,
   sort INTEGER NOT NULL DEFAULT 0
 );
-
-CREATE TABLE IF NOT EXISTS rates (                -- temporadas / precios especiales
+CREATE TABLE IF NOT EXISTS rates (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  cabin_id INTEGER REFERENCES cabins(id) ON DELETE CASCADE, -- NULL = todas
+  cabin_id INTEGER REFERENCES cabins(id) ON DELETE CASCADE,
   name TEXT NOT NULL DEFAULT '',
-  start_date TEXT NOT NULL,                      -- inclusive
-  end_date TEXT NOT NULL,                        -- inclusive
-  price INTEGER NOT NULL,                        -- por noche
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  price INTEGER NOT NULL,
   min_nights INTEGER
 );
-
-CREATE TABLE IF NOT EXISTS blocks (               -- bloqueos manuales de disponibilidad
+CREATE TABLE IF NOT EXISTS blocks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   cabin_id INTEGER NOT NULL REFERENCES cabins(id) ON DELETE CASCADE,
-  start_date TEXT NOT NULL,                      -- primera noche bloqueada
-  end_date TEXT NOT NULL,                        -- día de salida (exclusivo)
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
   reason TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
 CREATE TABLE IF NOT EXISTS bookings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  code TEXT NOT NULL UNIQUE,                     -- buy_order Webpay
-  public_token TEXT NOT NULL UNIQUE,             -- para la página de resultado
+  code TEXT NOT NULL UNIQUE,
+  public_token TEXT NOT NULL UNIQUE,
   cabin_id INTEGER NOT NULL REFERENCES cabins(id),
   check_in TEXT NOT NULL,
   check_out TEXT NOT NULL,
@@ -81,13 +76,15 @@ CREATE TABLE IF NOT EXISTS bookings (
   guest_email TEXT NOT NULL,
   guest_phone TEXT NOT NULL,
   guest_rut TEXT,
+  guest_country TEXT,
   notes TEXT,
   lodging_total INTEGER NOT NULL,
   extras_total INTEGER NOT NULL,
   total INTEGER NOT NULL,
   status TEXT NOT NULL,                          -- pending | paid | cancelled | expired | failed | refunded | manual
-  source TEXT NOT NULL DEFAULT 'web',            -- web | admin
-  expires_at TEXT,                               -- ISO (sólo pending)
+  source TEXT NOT NULL DEFAULT 'web',
+  payment_method TEXT NOT NULL DEFAULT 'webpay', -- webpay | mercadopago | transfer | manual
+  expires_at TEXT,
   webpay_token TEXT,
   webpay_status TEXT,
   webpay_auth_code TEXT,
@@ -95,13 +92,13 @@ CREATE TABLE IF NOT EXISTS bookings (
   webpay_payment_type TEXT,
   webpay_installments INTEGER,
   webpay_raw TEXT,
+  mp_payment_id TEXT,
   paid_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_cabin_dates ON bookings(cabin_id, check_in, check_out);
 CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status);
-
 CREATE TABLE IF NOT EXISTS booking_extras (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
@@ -111,28 +108,21 @@ CREATE TABLE IF NOT EXISTS booking_extras (
   unit_price INTEGER NOT NULL,
   total INTEGER NOT NULL
 );
-
 CREATE TABLE IF NOT EXISTS admins (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
 CREATE TABLE IF NOT EXISTS sessions (
-  id_hash TEXT PRIMARY KEY,                      -- sha256 del token de sesión
+  id_hash TEXT PRIMARY KEY,
   admin_id INTEGER NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
   csrf TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   ip TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
-CREATE TABLE IF NOT EXISTS settings (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -142,7 +132,6 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   actor TEXT NOT NULL,
@@ -151,16 +140,50 @@ CREATE TABLE IF NOT EXISTS audit_log (
   ip TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-`);
+`;
 
-// ---------- Migraciones simples (columnas nuevas) ----------
-function addColumn(table, column, def) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+function addColumn(d, table, column, def) {
+  const cols = d.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
 }
-addColumn('bookings', 'guest_country', 'TEXT');
-addColumn('bookings', 'payment_method', "TEXT NOT NULL DEFAULT 'webpay'"); // webpay | mercadopago | transfer | manual
-addColumn('bookings', 'mp_payment_id', 'TEXT');
+
+function openDatabase(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const d = new DatabaseSync(file);
+  d.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  return d;
+}
+
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+const tenantDbFile = (slug) => {
+  if (!SLUG_RE.test(slug)) throw new Error(`Identificador de cliente inválido: ${slug}`);
+  return path.join(config.dataDir, 'tenants', `${slug}.db`);
+};
+
+const cache = new Map();
+/** Abre (o reutiliza) la base de un cliente y aplica el esquema/migraciones. */
+function tenantDb(slug) {
+  if (cache.has(slug)) return cache.get(slug);
+  const d = openDatabase(tenantDbFile(slug));
+  d.exec(SCHEMA);
+  // Migraciones para bases creadas con versiones anteriores
+  addColumn(d, 'bookings', 'guest_country', 'TEXT');
+  addColumn(d, 'bookings', 'payment_method', "TEXT NOT NULL DEFAULT 'webpay'");
+  addColumn(d, 'bookings', 'mp_payment_id', 'TEXT');
+  cache.set(slug, d);
+  return d;
+}
+
+function closeAll() {
+  for (const d of cache.values()) { try { d.close(); } catch { /* */ } }
+  cache.clear();
+}
+
+/** Proxy: la base del cliente de la petición actual. */
+const db = {
+  prepare: (sql) => tenantDb(currentTenant().slug).prepare(sql),
+  exec: (sql) => tenantDb(currentTenant().slug).exec(sql),
+};
 
 /** Ejecuta fn dentro de una transacción (BEGIN IMMEDIATE). fn debe ser síncrona. */
 function tx(fn) {
@@ -180,4 +203,4 @@ function audit(actor, action, detail, ip) {
     .run(String(actor), action, detail ? JSON.stringify(detail).slice(0, 4000) : null, ip || null);
 }
 
-module.exports = { db, tx, audit };
+module.exports = { db, tx, audit, tenantDb, tenantDbFile, openDatabase, closeAll, SLUG_RE };

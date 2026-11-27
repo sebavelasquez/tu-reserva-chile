@@ -9,7 +9,13 @@ const config = {
   isProd,
   port: Number(env.PORT || 3000),
   baseUrl: (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, ''),
-  dbPath: env.DB_PATH || path.join(__dirname, '..', 'data', 'conguillio.db'),
+  // Datos persistentes (bases de cada cliente + plataforma). En producción: fuera de la carpeta que se redespliega.
+  dataDir: path.resolve(env.DATA_DIR || path.join(__dirname, '..', 'data')),
+  // 'multi': el cliente se detecta por dominio. 'single': siempre DEFAULT_TENANT (instalación propia de un cliente).
+  tenantMode: env.TENANT_MODE === 'single' ? 'single' : 'multi',
+  defaultTenant: env.DEFAULT_TENANT || 'conguillio',
+  platformName: env.PLATFORM_NAME || 'Tu Reserva Chile',
+  platformDomain: (env.PLATFORM_DOMAIN || 'tureservachile.cl').toLowerCase(),
   trustProxy: env.TRUST_PROXY || (isProd ? 1 : false),
   timezone: 'America/Santiago',
 
@@ -32,8 +38,9 @@ const config = {
     secure: env.SMTP_SECURE === 'true',
     user: env.SMTP_USER || '',
     pass: env.SMTP_PASS || '',
-    from: env.MAIL_FROM || 'Cabañas Conguillío <reservas@cabanasconguillio.com>',
-    ownerTo: env.OWNER_EMAIL || 'cabanasconguillio@gmail.com',
+    from: env.MAIL_FROM || 'Tu Reserva Chile <reservas@tureservachile.cl>',
+    // Si se define, TODOS los avisos al dueño van aquí (útil en desarrollo). Si no, al email de Ajustes de cada cliente.
+    ownerOverride: env.OWNER_EMAIL || '',
   },
 
   bootstrapAdmin: {
@@ -43,8 +50,8 @@ const config = {
 };
 
 if (isProd) {
-  if (!config.baseUrl.startsWith('https://')) {
-    throw new Error('En producción BASE_URL debe usar https://');
+  if (config.tenantMode === 'single' && !config.baseUrl.startsWith('https://')) {
+    throw new Error('En producción (modo single) BASE_URL debe usar https://');
   }
   if (config.webpay.environment === 'production' && (!config.webpay.commerceCode || !config.webpay.apiKey)) {
     throw new Error('WEBPAY_ENV=production requiere WEBPAY_COMMERCE_CODE y WEBPAY_API_KEY');

@@ -35,8 +35,8 @@
 
 | Fase | Qué incluye | Estimación |
 |---|---|---|
-| **F0 · Base** | Repositorio privado en GitHub, estructura de carpetas nueva, modo "un cliente" que sigue funcionando igual que hoy | 0,5 |
-| **F1 · Núcleo multi-cliente** | `platform.db` (clientes, dominios, estado activo/suspendido), detección del cliente por dominio, una base de datos por cliente, adaptar todo el código actual para usar "la base del cliente actual", **pruebas automáticas de aislamiento** (un cliente nunca ve datos de otro) | 1–2 |
+| **F0 · Base** ✅ (falta subir a GitHub) | Repositorio privado en GitHub, estructura de carpetas nueva, modo "un cliente" que sigue funcionando igual que hoy | 0,5 |
+| **F1 · Núcleo multi-cliente** ✅ | `platform.db` (clientes, dominios, estado activo/suspendido), detección del cliente por dominio, una base de datos por cliente, adaptar todo el código actual para usar "la base del cliente actual", **pruebas automáticas de aislamiento** (un cliente nunca ve datos de otro) | 1–2 |
 | **F2 · Temas y contenido** | Tema por cliente (colores, tipografías, logo, hero con foto/video), textos de cada página editables, secciones activables, subida de fotos desde el panel (con validación de tipo y tamaño), páginas genéricas: Inicio, Sobre nosotros, Alojamientos, Qué hacer, Contacto | 2 |
 | **F3 · Pagos y correos por cliente** | El cliente ingresa sus credenciales Webpay/Mercado Pago y datos bancarios en su panel (cifrados), URLs de retorno por dominio, correos con la marca de cada cliente | 1 |
 | **F4 · Superadmin y alta de clientes** | Tu panel: crear cliente desde una plantilla, asignar dominio, suspender/reactivar, ver uso, exportar/borrar datos de un cliente | 1 |
@@ -77,7 +77,7 @@
 ## 5b. Decisiones tomadas
 - 2026-11-27 · Sin VPS por ahora (no contratado); arranque en Hostinger Unlimited (= Business compartido: 2 CPU, 3 GB RAM, respaldos diarios, shell, 100 dominios aparcados).
 - 2026-11-27 · Diseño: **tema base para la mayoría + diseño a medida para algunos clientes**. Implementación: cada cliente puede tener su carpeta `tenants/<cliente>/theme/` con plantillas y CSS propios que reemplazan a las del tema base; lo que no se reemplaza se hereda. Cabañas Conguillío = primer cliente "a medida" (su diseño actual).
-- Nombre/dominio de la plataforma: pendiente (provisorio en el código; se cambia en configuración).
+- 2026-11-27 · Plataforma: **Tu Reserva Chile** · dominio **tureservachile.cl** (comprado). Subdominios de prueba: `<cliente>.tureservachile.cl`.
 
 ## 6. Decisiones que necesito de ti antes de partir
 1. **Nombre y dominio de tu plataforma** (ej. `reservas-sur.cl`) — se usa para subdominios de prueba y tu panel.

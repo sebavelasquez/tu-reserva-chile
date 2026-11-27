@@ -1,4 +1,7 @@
-# Cabañas Conguillío — sitio web y reservas
+# Tu Reserva Chile — plataforma de webs de reserva
+
+> Cliente nº 1: Cabañas Conguillío. Arquitectura multi-cliente: ver `../PROGRESO.md` y `../PLAN_PLATAFORMA.md`.
+
 
 Sitio nuevo con reservas online, extras/promociones, pago con **Webpay Plus**, **Mercado Pago** o **transferencia** (confirmación manual) y panel de administración.
 
@@ -14,8 +17,10 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:3000. El panel está en http://localhost:3000/admin
+Abre http://localhost:3000 (Cabañas Conguillío). El panel está en http://localhost:3000/admin
 (el usuario de desarrollo está en `app/.env`: `ADMIN_EMAIL` / `ADMIN_PASSWORD`).
+
+Otros clientes en local: `http://<cliente>.localhost:3000`. Gestión: `npm run tenant -- list`, `npm run tenant -- create <slug> "Nombre"`, `npm run create-admin -- <slug> <email> <contraseña>`.
 
 Pruebas automáticas de precios y disponibilidad: `npm test`.
 
@@ -67,6 +72,6 @@ Se activan/desactivan en **Panel → Ajustes → Métodos de pago**.
 2. Copia `.env.example` a `.env` en el servidor: `NODE_ENV=production`, `BASE_URL=https://www.cabanasconguillio.com`, `TRUST_PROXY=1`, `DB_PATH` en el disco persistente.
 3. **Webpay producción:** el dueño debe pedir a Transbank pasar su comercio Webpay Plus (REST) a producción. Transbank pide un proceso de validación de la integración y entrega el **código de comercio** y la **API Key secreta**. Luego: `WEBPAY_ENV=production`, `WEBPAY_COMMERCE_CODE=…`, `WEBPAY_API_KEY=…`. La URL de retorno es `BASE_URL/api/webpay/return`.
 4. **Correo** (confirmaciones al huésped y aviso al dueño): completa `SMTP_*` (p. ej. Gmail con contraseña de aplicación). Hoy, en local, `OWNER_EMAIL` apunta al correo de Sebastián para pruebas; falta `SMTP_PASS`. Cambiar a cabanasconguillio@gmail.com al entregar.
-5. Crea el admin real: `npm run create-admin -- correo@dominio.cl "Contraseña-larga-y-segura"` y no dejes `ADMIN_PASSWORD` en el `.env`.
+5. Crea el admin real del cliente: `npm run create-admin -- conguillio correo@dominio.cl "Contraseña-larga-y-segura"` y no dejes `ADMIN_PASSWORD` en el `.env`.
 6. Apunta el dominio al nuevo hosting (DNS) y activa HTTPS.
 7. Respalda periódicamente el archivo de base de datos.

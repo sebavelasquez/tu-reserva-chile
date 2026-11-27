@@ -10,7 +10,6 @@ const webpay = require('../webpay');
 const mail = require('../mail');
 const mercadopago = require('../mercadopago');
 const { COUNTRIES, isCountry } = require('../countries');
-const config = require('../config');
 
 const router = express.Router();
 
@@ -198,10 +197,10 @@ router.post('/bookings', bookingLimiter, async (req, res) => {
   try {
     if (d.paymentMethod === 'mercadopago') {
       const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(booking.id);
-      const url = await mercadopago.createPreference(b, cabin.name);
+      const url = await mercadopago.createPreference(b, cabin.name, req.siteUrl);
       return res.json({ redirect: url, code: booking.code });
     }
-    const returnUrl = `${config.baseUrl}/api/webpay/return`;
+    const returnUrl = `${req.siteUrl}/api/webpay/return`;
     const resp = await webpay.create(booking.code, booking.publicToken.slice(0, 20), booking.total, returnUrl);
     db.prepare("UPDATE bookings SET webpay_token = ?, updated_at = datetime('now') WHERE id = ?").run(resp.token, booking.id);
     res.json({ webpay: { url: resp.url, token: resp.token }, code: booking.code });
@@ -243,7 +242,7 @@ router.post('/contact', contactLimiter, async (req, res) => {
   const m = p.data;
   db.prepare('INSERT INTO messages (name, email, phone, message) VALUES (?, ?, ?, ?)').run(m.name, m.email, m.phone || null, m.message);
   audit('public', 'contact.message', { email: m.email }, req.ip);
-  mail.sendContactNotice(m);
+  mail.sendContactNotice(m, core.getSettings());
   res.json({ ok: true });
 });
 
