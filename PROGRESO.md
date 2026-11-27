@@ -11,7 +11,7 @@
 - Sebastián quiere hacer webs para varios clientes → convertir esto en **plataforma multi-cliente**. Plan completo en [PLAN_PLATAFORMA.md](PLAN_PLATAFORMA.md) (propuesta, pendiente de aprobación y de las 5 decisiones de la sección 6). **No subir a GitHub ni desplegar hasta decidir.**
 
 ## Stack y estructura (`app/`) — plataforma multi-cliente (desde F1)
-- Node ≥ 22.13, Express 5, `node:sqlite`, HTML/CSS/JS sin build. Repo git local en la raíz (rama `main`).
+- Node ≥ 22.13, Express 5, `node:sqlite`, HTML/CSS/JS sin build. Repo git en la raíz, remoto `origin` = github.com/sebavelasquez/tu-reserva-chile (privado), rama `main`.
 - **Clientes (tenants):** registro en `DATA_DIR/platform.db` (tenants + dominios). Cada cliente tiene su base `DATA_DIR/tenants/<slug>.db`.
 - **Detección por dominio** (`src/platform.js#resolveHost`): dominio registrado, `<slug>.tureservachile.cl`, o `<slug>.localhost` en desarrollo. `tureservachile.cl` = página de la plataforma (`themes/platform/`).
 - **Aislamiento** (`src/tenancy.js`): cada petición corre dentro de su cliente (AsyncLocalStorage); `db` (src/db.js) es un proxy a la base del cliente actual y falla si no hay cliente.
@@ -37,7 +37,7 @@
 
 ## Historial
 - 2026-11-27 · v1: sitio completo, reservas, Webpay integración probado OK, panel admin, seguridad, 7 pruebas.
-- 2026-11-27 · F0+F1 (plataforma multi-cliente): repo git, tenants por dominio, base por cliente, carpetas themes/base + tenants/<slug>, página tureservachile.cl provisoria, scripts de clientes, 15 pruebas OK. Pendiente: subir a GitHub (requiere cuenta de Sebastián). Siguiente: F2 (temas y contenido por cliente).
+- 2026-11-27 · F0+F1 (plataforma multi-cliente): repo git, tenants por dominio, base por cliente, carpetas themes/base + tenants/<slug>, página tureservachile.cl provisoria, scripts de clientes, 15 pruebas OK. Subido a GitHub (privado): https://github.com/sebavelasquez/tu-reserva-chile (rama main). Siguiente: F2 (temas y contenido por cliente).
 - 2026-11-27 · v2: feedback de Sebastián (todo hecho y probado en navegador salvo Mercado Pago real):
   - Video dron de Wix en portada (sección "Conoce el lugar", `media/video-cabanas.mp4`, carga al hacer clic).
   - Botón "volver arriba".

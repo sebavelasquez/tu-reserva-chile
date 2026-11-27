@@ -35,7 +35,7 @@
 
 | Fase | Qué incluye | Estimación |
 |---|---|---|
-| **F0 · Base** ✅ (falta subir a GitHub) | Repositorio privado en GitHub, estructura de carpetas nueva, modo "un cliente" que sigue funcionando igual que hoy | 0,5 |
+| **F0 · Base** ✅ | Repositorio privado en GitHub, estructura de carpetas nueva, modo "un cliente" que sigue funcionando igual que hoy | 0,5 |
 | **F1 · Núcleo multi-cliente** ✅ | `platform.db` (clientes, dominios, estado activo/suspendido), detección del cliente por dominio, una base de datos por cliente, adaptar todo el código actual para usar "la base del cliente actual", **pruebas automáticas de aislamiento** (un cliente nunca ve datos de otro) | 1–2 |
 | **F2 · Temas y contenido** | Tema por cliente (colores, tipografías, logo, hero con foto/video), textos de cada página editables, secciones activables, subida de fotos desde el panel (con validación de tipo y tamaño), páginas genéricas: Inicio, Sobre nosotros, Alojamientos, Qué hacer, Contacto | 2 |
 | **F3 · Pagos y correos por cliente** | El cliente ingresa sus credenciales Webpay/Mercado Pago y datos bancarios en su panel (cifrados), URLs de retorno por dominio, correos con la marca de cada cliente | 1 |
