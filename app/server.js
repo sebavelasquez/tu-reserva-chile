@@ -15,6 +15,7 @@ const { createAdmin } = require('./src/auth');
 const { db } = require('./src/db');
 const { getContent, themeCss } = require('./src/content');
 const { siteVars } = require('./src/site-render');
+const { testModeActive } = require('./src/payment-config');
 
 const BASE_THEME = path.join(__dirname, 'themes', 'base');
 const PLATFORM_THEME = path.join(__dirname, 'themes', 'platform');
@@ -54,6 +55,10 @@ function render(req, res, view, vars = {}) {
     ...site.vars, ...vars,
   };
   html = html.replace(/{{(\w+)}}/g, (_, k) => esc(all[k] ?? ''));
+  // Aviso visible si algún medio de pago está en modo prueba (los pagos no son reales)
+  if (view !== 'admin.html' && testModeActive(settings)) {
+    html = html.replace(/<body([^>]*)>/, '<body$1><div class="test-banner" role="note">Sitio en modo de prueba: los pagos no son reales.</div>');
+  }
   res.set('Cache-Control', 'no-cache');
   res.type('html').send(html);
 }
@@ -266,7 +271,7 @@ async function start() {
   setInterval(housekeeping, 60 * 1000).unref();
   app.listen(config.port, () => {
     const tenants = platform.listTenants().map((t) => t.slug).join(', ');
-    console.log(`${config.platformName} escuchando en el puerto ${config.port} · modo ${config.tenantMode} · clientes: ${tenants} · Webpay: ${config.webpay.environment}`);
+    console.log(`${config.platformName} escuchando en el puerto ${config.port} · modo ${config.tenantMode} · clientes: ${tenants} · pagos de prueba: ${!config.isProd || config.allowTestPayments ? 'permitidos' : 'bloqueados'}`);
   });
 }
 

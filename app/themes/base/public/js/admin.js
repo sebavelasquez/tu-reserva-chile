@@ -83,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('[data-logout]').addEventListener('click', async () => { try { await api('/logout', { method: 'POST' }); } catch { /* */ } csrf = ''; showLogin(); });
 
   // ---------- Navegación ----------
-  const VIEWS = { dashboard, calendar, bookings, cabins, site, rates, extras, messages, settings };
+  const VIEWS = { dashboard, calendar, bookings, cabins, site, payments, rates, extras, messages, settings };
   function go(tab) {
     if (!VIEWS[tab]) tab = 'dashboard';
     $$('[data-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---------- Resumen ----------
   async function dashboard() {
     const d = await api('/dashboard');
-    $('[data-env]').hidden = d.webpayEnv !== 'integration';
+    $('[data-env]').hidden = !d.testMode;
     const u = $('[data-unread]');
     u.hidden = !d.stats.unreadMessages; u.textContent = d.stats.unreadMessages;
     panel.innerHTML = `
@@ -644,6 +644,72 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ---------- Ajustes ----------
+  // ---------- Pagos (credenciales propias del alojamiento) ----------
+  async function payments() {
+    const st = await api('/payments');
+    const badge = (ok, txt) => `<span class="st ${ok ? 'st--paid' : 'st--cancelled'}">${esc(txt)}</span>`;
+    panel.innerHTML = `<div class="ph"><div><h1>Pagos</h1><p>El dinero llega directo a tus cuentas: aquí van <strong>tus</strong> credenciales. Se guardan cifradas y nunca se vuelven a mostrar completas.</p></div></div>
+      <form data-pay>
+        <div class="card"><h2>Webpay Plus (Transbank) ${st.webpay.ready ? badge(true, st.webpay.env === 'production' ? 'Listo · producción' : 'Listo · pruebas') : badge(false, 'Sin configurar')}</h2>
+          <label class="chk"><input type="checkbox" name="pay_webpay" ${st.webpay.enabled ? 'checked' : ''}> Ofrecer Webpay a los huéspedes</label>
+          <div class="grid3">
+            <div class="field"><label>Ambiente</label><select name="webpay_env">
+              <option value="integration" ${st.webpay.env === 'integration' ? 'selected' : ''} ${st.allowTest ? '' : 'disabled'}>Pruebas (integración)${st.allowTest ? '' : ' — no disponible en este servidor'}</option>
+              <option value="production" ${st.webpay.env === 'production' ? 'selected' : ''}>Producción (pagos reales)</option></select></div>
+            <div class="field"><label>Código de comercio (12 dígitos)</label><input name="webpay_commerce_code" inputmode="numeric" maxlength="12" placeholder="${st.webpay.commerceCode ? esc(st.webpay.commerceCode) : '5970XXXXXXXX'}" autocomplete="off"></div>
+            <div class="field"><label>API Key secreta</label><input name="webpay_api_key" type="password" maxlength="128" placeholder="${st.webpay.apiKey ? esc(st.webpay.apiKey) + ' (guardada)' : 'Entregada por Transbank'}" autocomplete="new-password"></div>
+          </div>
+          <p class="muted">Transbank entrega el código de comercio y la API Key al pasar tu Webpay Plus a producción. Deja los campos vacíos para conservar lo guardado.</p>
+          ${st.webpay.commerceCode ? '<label class="chk"><input type="checkbox" name="clear_webpay"> Borrar credenciales de Webpay guardadas</label>' : ''}
+        </div>
+        <div class="card"><h2>Mercado Pago ${st.mercadopago.ready ? badge(true, st.mercadopago.test ? 'Listo · pruebas' : 'Listo') : badge(false, 'Sin configurar')}</h2>
+          <label class="chk"><input type="checkbox" name="pay_mercadopago" ${st.mercadopago.enabled ? 'checked' : ''}> Ofrecer Mercado Pago a los huéspedes</label>
+          <div class="grid2">
+            <div class="field full"><label>Access Token de producción</label><input name="mp_access_token" type="password" maxlength="240" placeholder="${st.mercadopago.token ? esc(st.mercadopago.token) + ' (guardado)' : 'APP_USR-…'}" autocomplete="new-password"></div>
+          </div>
+          <p class="muted">En tu cuenta de Mercado Pago: <em>Tus integraciones → Crear aplicación → Credenciales de producción → Access Token</em>.</p>
+          <div class="ph__actions"><button type="button" class="btn btn--outline btn--sm" data-test-mp ${st.mercadopago.token ? '' : 'disabled'}>Probar conexión</button>
+          ${st.mercadopago.token ? '<label class="chk"><input type="checkbox" name="clear_mercadopago"> Borrar token guardado</label>' : ''}</div>
+          <div data-mp-result></div>
+        </div>
+        <div class="card"><h2>Transferencia bancaria ${st.transfer.enabled ? badge(true, 'Activa') : badge(false, 'Inactiva')}</h2>
+          <label class="chk"><input type="checkbox" name="pay_transfer" ${st.transfer.enabled ? 'checked' : ''}> Ofrecer transferencia (confirmas el pago a mano en Reservas)</label>
+          <div class="grid2">
+            <div class="field"><label>Horas para transferir antes de liberar las fechas</label><input type="number" name="transfer_hours" min="1" max="72" value="${st.transfer.hours}"></div>
+            <div class="field full"><label>Datos para transferir (se muestran al huésped)</label><textarea name="transfer_info" rows="6" maxlength="800">${esc(st.transfer.info)}</textarea></div>
+          </div>
+        </div>
+        <div data-pay-warn></div>
+        <div class="sticky-save"><button class="btn btn--primary btn--lg" type="submit">Guardar pagos</button></div>
+      </form>`;
+    const form = $('[data-pay]');
+    $('[data-test-mp]')?.addEventListener('click', async (e) => {
+      e.target.classList.add('is-loading');
+      try {
+        const r = await api('/payments/test-mp', { method: 'POST', body: {} });
+        $('[data-mp-result]').innerHTML = `<div class="alert ${r.chile ? 'alert--ok' : 'alert--error'}">Conectado a la cuenta <strong>${esc(r.account)}</strong>${r.chile ? ' (Chile).' : ` — atención: la cuenta es de ${esc(r.country)}, no de Chile.`}</div>`;
+      } catch (err) { $('[data-mp-result]').innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`; } finally { e.target.classList.remove('is-loading'); }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = form.elements;
+      const body = {
+        pay_webpay: f.pay_webpay.checked, pay_mercadopago: f.pay_mercadopago.checked, pay_transfer: f.pay_transfer.checked,
+        webpay_env: f.webpay_env.value, webpay_commerce_code: f.webpay_commerce_code.value.trim(), webpay_api_key: f.webpay_api_key.value.trim(),
+        mp_access_token: f.mp_access_token.value.trim(), transfer_hours: Number(f.transfer_hours.value), transfer_info: f.transfer_info.value,
+        clear: [f.clear_webpay?.checked && 'webpay', f.clear_mercadopago?.checked && 'mercadopago'].filter(Boolean),
+      };
+      const btn = $('button[type="submit"]', form);
+      btn.classList.add('is-loading');
+      try {
+        const r = await api('/payments', { method: 'PUT', body });
+        toast('Pagos guardados');
+        await payments();
+        if (r.warnings.length) $('[data-pay-warn]').innerHTML = r.warnings.map((w) => `<div class="alert alert--error">${esc(w)}</div>`).join('');
+      } catch (err) { toast(err.message, true); } finally { btn.classList.remove('is-loading'); }
+    });
+  }
+
   async function settings() {
     const s = await api('/settings');
     panel.innerHTML = `<div class="ph"><div><h1>Ajustes</h1></div></div>
@@ -658,14 +724,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="field"><label>Email</label><input name="email" value="${esc(s.email)}"></div>
         <div class="field"><label>Dirección</label><input name="address" value="${esc(s.address)}"></div>
         <div class="field full"><label>Nota sobre niños / huéspedes</label><textarea name="booking_note" rows="3">${esc(s.booking_note)}</textarea></div>
-        <div class="field full"><h2>Métodos de pago</h2><div class="cab-checks">
-          <label class="chk"><input type="checkbox" name="pay_webpay" ${s.pay_webpay === '1' ? 'checked' : ''}> Webpay ${s._webpayEnv === 'integration' ? '<small class="muted">(modo pruebas)</small>' : ''}</label>
-          <label class="chk"><input type="checkbox" name="pay_mercadopago" ${s.pay_mercadopago === '1' ? 'checked' : ''}> Mercado Pago ${s._mpEnabled ? '' : '<small class="muted">(falta MP_ACCESS_TOKEN en el servidor)</small>'}</label>
-          <label class="chk"><input type="checkbox" name="pay_transfer" ${s.pay_transfer === '1' ? 'checked' : ''}> Transferencia bancaria</label>
-        </div></div>
-        <div class="field"><label>Horas para transferir antes de liberar fechas</label><input type="number" name="transfer_hours" min="1" max="72" value="${esc(s.transfer_hours)}"></div>
-        <div class="field full"><label>Datos para transferencia (se muestran al huésped)</label><textarea name="transfer_info" rows="6">${esc(s.transfer_info)}</textarea></div>
-      </div><button class="btn btn--primary" type="submit">Guardar ajustes</button></form>
+      </div><div class="ph__actions"><button class="btn btn--primary" type="submit">Guardar ajustes</button>
+        <button class="btn btn--outline" type="button" data-test-mail>Enviar correo de prueba</button></div>
+        <p class="muted">Los métodos de pago se configuran en la pestaña <a href="#payments">Pagos</a>.</p></form>
       <form class="card" data-pass><h2>Cambiar contraseña</h2><div class="grid3">
         <div class="field"><label>Contraseña actual</label><input type="password" name="current" autocomplete="current-password"></div>
         <div class="field"><label>Nueva contraseña</label><input type="password" name="next" autocomplete="new-password" minlength="12"></div>
@@ -675,8 +736,11 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-settings]').addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(e.target));
-      ['pay_webpay', 'pay_mercadopago', 'pay_transfer'].forEach((k) => { body[k] = e.target.elements[k].checked ? '1' : '0'; });
       try { await api('/settings', { method: 'PUT', body }); toast('Ajustes guardados'); } catch (err) { toast(err.message, true); }
+    });
+    $('[data-test-mail]').addEventListener('click', async (e) => {
+      e.target.classList.add('is-loading');
+      try { const r = await api('/test-email', { method: 'POST', body: {} }); toast(`Correo de prueba enviado a ${r.to}`); } catch (err) { toast(err.message, true); } finally { e.target.classList.remove('is-loading'); }
     });
     $('[data-pass]').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -14,6 +14,9 @@ const auth = require('../auth');
 const webpay = require('../webpay');
 const mercadopago = require('../mercadopago');
 const { sendConfirmation } = require('./payments');
+const mail = require('../mail');
+const { getSecret, setSecret, mask } = require('../secrets');
+const { webpayConfig, mpConfig, allowTest, testModeActive } = require('../payment-config');
 const { isValidDate, addDays, diffDays, todayChile } = require('../dates');
 
 const router = express.Router();
@@ -83,7 +86,7 @@ router.get('/dashboard', (req, res) => {
     unreadMessages: db.prepare('SELECT COUNT(*) AS n FROM messages WHERE read = 0').get().n,
     needsRefund: db.prepare(`SELECT COUNT(*) AS n FROM bookings WHERE webpay_status = 'NEEDS_MANUAL_REFUND'`).get().n,
   };
-  res.json({ today, stats, arrivals, webpayEnv: webpay.environment(), mpEnabled: mercadopago.enabled() });
+  res.json({ today, stats, arrivals, testMode: testModeActive() });
 });
 
 // ---------- Reservas ----------
@@ -398,12 +401,11 @@ const SETTINGS_SCHEMA = z.object({
   max_nights: z.coerce.number().int().min(1).max(120),
   min_advance_days: z.coerce.number().int().min(0).max(60),
   check_in_time: z.string().regex(/^\d{2}:\d{2}$/), check_out_time: z.string().regex(/^\d{2}:\d{2}$/),
-  whatsapp: z.string().regex(/^\d{8,15}$/), phone: z.string().trim().max(30), email: z.string().trim().email(),
+  whatsapp: z.string().regex(/^$|^\d{8,15}$/, 'WhatsApp: sólo números con código de país, ej: 56912345678'),
+  phone: z.string().trim().max(30), email: z.string().trim().email(),
   address: z.string().trim().max(200), booking_note: z.string().trim().max(600),
-  pay_webpay: z.enum(['0', '1']), pay_mercadopago: z.enum(['0', '1']), pay_transfer: z.enum(['0', '1']),
-  transfer_hours: z.coerce.number().int().min(1).max(72), transfer_info: z.string().trim().max(800),
 });
-router.get('/settings', (req, res) => res.json({ ...core.getSettings(), _mpEnabled: mercadopago.enabled(), _webpayEnv: webpay.environment() }));
+router.get('/settings', (req, res) => res.json(core.getSettings()));
 router.put('/settings', (req, res) => {
   const p = SETTINGS_SCHEMA.safeParse(req.body);
   if (!p.success) return bad(res, p);
@@ -411,6 +413,90 @@ router.put('/settings', (req, res) => {
   tx(() => Object.entries(p.data).forEach(([k, v]) => up.run(k, String(v))));
   audit(req.admin.email, 'settings.update', p.data, req.ip);
   res.json({ ok: true });
+});
+
+// ---------- Pagos (credenciales del cliente, cifradas; nunca se devuelven) ----------
+function paymentsState() {
+  const s = core.getSettings();
+  const wp = webpayConfig();
+  const mp = mpConfig();
+  const code = getSecret('webpay_commerce_code');
+  return {
+    allowTest: allowTest(),
+    webpay: { enabled: s.pay_webpay === '1', env: wp.env, ready: wp.ready, commerceCode: code, apiKey: mask(getSecret('webpay_api_key')) },
+    mercadopago: { enabled: s.pay_mercadopago === '1', ready: mp.ready, test: mp.test, token: mask(mp.token) },
+    transfer: { enabled: s.pay_transfer === '1', hours: Number(s.transfer_hours || 24), info: s.transfer_info || '' },
+  };
+}
+router.get('/payments', (req, res) => res.json(paymentsState()));
+
+const PAYMENTS_SCHEMA = z.object({
+  pay_webpay: z.boolean(), pay_mercadopago: z.boolean(), pay_transfer: z.boolean(),
+  webpay_env: z.enum(['integration', 'production']),
+  webpay_commerce_code: z.string().trim().regex(/^$|^\d{12}$/, 'El código de comercio de Webpay tiene 12 dígitos'),
+  webpay_api_key: z.string().trim().regex(/^$|^[A-Za-z0-9]{20,128}$/, 'API Key de Webpay inválida'),
+  mp_access_token: z.string().trim().regex(/^$|^(TEST|APP_USR)-[A-Za-z0-9-]{20,220}$/, 'Access Token de Mercado Pago inválido (empieza con APP_USR- o TEST-)'),
+  clear: z.array(z.enum(['webpay', 'mercadopago'])).max(2).default([]),
+  transfer_hours: z.coerce.number().int().min(1).max(72),
+  transfer_info: z.string().trim().max(800),
+});
+
+router.put('/payments', (req, res) => {
+  const p = PAYMENTS_SCHEMA.safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  const d = p.data;
+  // Campos de credenciales vacíos = conservar lo guardado. "clear" = borrar.
+  if (d.clear.includes('webpay')) { setSecret('webpay_commerce_code', ''); setSecret('webpay_api_key', ''); }
+  if (d.clear.includes('mercadopago')) setSecret('mp_access_token', '');
+  if (d.webpay_commerce_code) setSecret('webpay_commerce_code', d.webpay_commerce_code);
+  if (d.webpay_api_key) setSecret('webpay_api_key', d.webpay_api_key);
+  if (d.mp_access_token) {
+    if (d.mp_access_token.startsWith('TEST-') && !allowTest()) return res.status(400).json({ error: 'Este servidor no acepta credenciales de prueba de Mercado Pago (TEST-).' });
+    setSecret('mp_access_token', d.mp_access_token);
+  }
+  if (d.webpay_env === 'production' && !(getSecret('webpay_commerce_code') && getSecret('webpay_api_key'))) {
+    return res.status(400).json({ error: 'Para usar Webpay en producción ingresa el código de comercio y la API Key que entrega Transbank.' });
+  }
+  const up = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  tx(() => {
+    up.run('pay_webpay', d.pay_webpay ? '1' : '0');
+    up.run('pay_mercadopago', d.pay_mercadopago ? '1' : '0');
+    up.run('pay_transfer', d.pay_transfer ? '1' : '0');
+    up.run('webpay_env', d.webpay_env);
+    up.run('transfer_hours', String(d.transfer_hours));
+    up.run('transfer_info', d.transfer_info);
+  });
+  // Nunca registrar credenciales en la auditoría
+  audit(req.admin.email, 'payments.update', {
+    webpay: d.pay_webpay, mercadopago: d.pay_mercadopago, transfer: d.pay_transfer, webpay_env: d.webpay_env,
+    changed: ['webpay_commerce_code', 'webpay_api_key', 'mp_access_token'].filter((k) => d[k]), clear: d.clear,
+  }, req.ip);
+  const st = paymentsState();
+  const warn = [];
+  if (st.webpay.enabled && !st.webpay.ready) warn.push('Webpay está activado pero no tiene credenciales válidas: no se mostrará.');
+  if (st.mercadopago.enabled && !st.mercadopago.ready) warn.push('Mercado Pago está activado pero falta el Access Token: no se mostrará.');
+  if (!(st.webpay.enabled && st.webpay.ready) && !(st.mercadopago.enabled && st.mercadopago.ready) && !st.transfer.enabled) warn.push('No hay ningún método de pago disponible: los huéspedes no podrán reservar.');
+  res.json({ ok: true, state: st, warnings: warn });
+});
+
+const testLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Demasiadas pruebas. Espera unos minutos.' } });
+router.post('/payments/test-mp', testLimiter, async (req, res) => {
+  const tk = mpConfig().token;
+  if (!tk) return res.status(400).json({ error: 'Primero guarda un Access Token.' });
+  try {
+    const me = await mercadopago.whoami(tk);
+    res.json({ ok: true, account: String(me.nickname || me.email || me.id), country: me.site_id, chile: me.site_id === 'MLC' });
+  } catch (e) {
+    res.status(400).json({ error: 'Mercado Pago rechazó el token: ' + e.message });
+  }
+});
+
+router.post('/test-email', testLimiter, async (req, res) => {
+  const s = core.getSettings();
+  const r = await mail.sendTest(s);
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  audit(req.admin.email, 'mail.test', { to: r.to }, req.ip);
+  res.json({ ok: true, to: r.to });
 });
 
 // ---------- Mensajes y auditoría ----------

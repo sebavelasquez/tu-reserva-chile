@@ -34,7 +34,7 @@ const PUBLIC_SETTINGS = ['check_in_time', 'check_out_time', 'whatsapp', 'phone',
 /** Métodos de pago activos (Ajustes del panel + credenciales disponibles). */
 function paymentMethods(s = core.getSettings()) {
   const list = [];
-  if (s.pay_webpay === '1') list.push({ id: 'webpay', label: 'Webpay', desc: 'Tarjetas de débito, crédito y prepago, con Transbank.' });
+  if (s.pay_webpay === '1' && webpay.enabled()) list.push({ id: 'webpay', label: 'Webpay', desc: 'Tarjetas de débito, crédito y prepago, con Transbank.' });
   if (s.pay_mercadopago === '1' && mercadopago.enabled()) list.push({ id: 'mercadopago', label: 'Mercado Pago', desc: 'Tarjetas, saldo en Mercado Pago y cuotas.' });
   if (s.pay_transfer === '1') list.push({ id: 'transfer', label: 'Transferencia bancaria', desc: `Reservamos tus fechas por ${s.transfer_hours || 24} horas mientras transfieres. Se confirma al recibir el pago.` });
   return list;

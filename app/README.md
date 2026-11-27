@@ -62,15 +62,16 @@ Con `WEBPAY_ENV=integration` se usan las credenciales públicas de prueba. Datos
 - `npm audit`: 0 vulnerabilidades.
 
 ## Métodos de pago
-Se activan/desactivan en **Panel → Ajustes → Métodos de pago**.
-- **Webpay Plus:** requiere código de comercio y API Key de producción (Transbank).
-- **Mercado Pago (Checkout Pro):** sólo necesita `MP_ACCESS_TOKEN` (cuenta Mercado Pago del dueño → Tus integraciones → Credenciales). Se verifica cada pago consultando la API de Mercado Pago. *Aún no probado con credenciales reales/de prueba.*
-- **Transferencia:** las fechas quedan retenidas N horas (24 por defecto); el huésped ve los datos bancarios (editables en Ajustes) y el dueño confirma en Reservas → detalle → "Confirmar pago recibido".
+Cada alojamiento los configura en **Panel → Pagos** con SUS credenciales (el dinero va directo a su cuenta). Se guardan cifradas con `SECRETS_KEY` y nunca se vuelven a mostrar.
+- **Webpay Plus:** código de comercio (12 dígitos) + API Key que entrega Transbank al pasar a producción.
+- **Mercado Pago (Checkout Pro):** Access Token de producción (botón "Probar conexión"). Cada pago se verifica consultando la API de Mercado Pago. *Aún no probado con una cuenta real.*
+- **Transferencia:** fechas retenidas N horas; el dueño confirma en Reservas → "Confirmar pago recibido".
+- Modos de prueba (Webpay integración, tokens `TEST-`): sólo en desarrollo o con `ALLOW_TEST_PAYMENTS=true`; el sitio muestra "Sitio en modo de prueba".
 
 ## Pasar a producción
 1. **Hosting en Hostinger:** plan **Business** o **Cloud** (los únicos con apps Node.js; versiones 22.x/24.x). Crear la app Node.js desde hPanel, comando de inicio `npm start`. Poner `DB_PATH` en una carpeta fuera del directorio que se reemplaza en cada despliegue.
 2. Copia `.env.example` a `.env` en el servidor: `NODE_ENV=production`, `BASE_URL=https://www.cabanasconguillio.com`, `TRUST_PROXY=1`, `DB_PATH` en el disco persistente.
-3. **Webpay producción:** el dueño debe pedir a Transbank pasar su comercio Webpay Plus (REST) a producción. Transbank pide un proceso de validación de la integración y entrega el **código de comercio** y la **API Key secreta**. Luego: `WEBPAY_ENV=production`, `WEBPAY_COMMERCE_CODE=…`, `WEBPAY_API_KEY=…`. La URL de retorno es `BASE_URL/api/webpay/return`.
+3. **Pagos:** define `SECRETS_KEY` (ver `.env.example`) y que cada dueño ingrese sus credenciales en su panel → Pagos. Para Webpay, Transbank pide un proceso de validación antes de entregar las credenciales de producción. URL de retorno: `https://<dominio>/api/webpay/return`.
 4. **Correo** (confirmaciones al huésped y aviso al dueño): completa `SMTP_*` (p. ej. Gmail con contraseña de aplicación). Hoy, en local, `OWNER_EMAIL` apunta al correo de Sebastián para pruebas; falta `SMTP_PASS`. Cambiar a cabanasconguillio@gmail.com al entregar.
 5. Crea el admin real del cliente: `npm run create-admin -- conguillio correo@dominio.cl "Contraseña-larga-y-segura"` y no dejes `ADMIN_PASSWORD` en el `.env`.
 6. Apunta el dominio al nuevo hosting (DNS) y activa HTTPS.

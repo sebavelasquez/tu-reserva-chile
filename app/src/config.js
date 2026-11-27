@@ -19,18 +19,9 @@ const config = {
   trustProxy: env.TRUST_PROXY || (isProd ? 1 : false),
   timezone: 'America/Santiago',
 
-  webpay: {
-    // 'integration' usa las credenciales públicas de prueba de Transbank.
-    // 'production' requiere WEBPAY_COMMERCE_CODE y WEBPAY_API_KEY del dueño.
-    environment: env.WEBPAY_ENV === 'production' ? 'production' : 'integration',
-    commerceCode: env.WEBPAY_COMMERCE_CODE || '',
-    apiKey: env.WEBPAY_API_KEY || '',
-  },
-
-  mercadopago: {
-    // Access Token de Mercado Pago (TEST-... para pruebas, APP_USR-... en producción)
-    accessToken: env.MP_ACCESS_TOKEN || '',
-  },
+  // Las credenciales de pago son de CADA cliente (panel → Pagos, cifradas con SECRETS_KEY).
+  // Sitio de demostración en producción: permitir pagos de prueba (se muestra un aviso).
+  allowTestPayments: env.ALLOW_TEST_PAYMENTS === 'true',
 
   mail: {
     host: env.SMTP_HOST || '',
@@ -53,9 +44,7 @@ if (isProd) {
   if (config.tenantMode === 'single' && !config.baseUrl.startsWith('https://')) {
     throw new Error('En producción (modo single) BASE_URL debe usar https://');
   }
-  if (config.webpay.environment === 'production' && (!config.webpay.commerceCode || !config.webpay.apiKey)) {
-    throw new Error('WEBPAY_ENV=production requiere WEBPAY_COMMERCE_CODE y WEBPAY_API_KEY');
-  }
+  if (!env.SECRETS_KEY) throw new Error('En producción falta SECRETS_KEY (32 bytes en base64) para cifrar credenciales de pago.');
 }
 
 module.exports = config;

@@ -2,17 +2,19 @@
 // Mercado Pago Checkout Pro vía API REST (sin SDK). Nunca se confía en los parámetros de
 // retorno: siempre se consulta el pago a la API de Mercado Pago antes de confirmar.
 const crypto = require('node:crypto');
-const config = require('./config');
+const { mpConfig } = require('./payment-config');
 
 const API = 'https://api.mercadopago.com';
-const enabled = () => !!config.mercadopago.accessToken;
-const isTest = () => config.mercadopago.accessToken.startsWith('TEST-');
+const enabled = () => mpConfig().ready;
+const isTest = () => mpConfig().test;
 
-async function mp(path, { method = 'GET', body, idempotencyKey } = {}) {
+async function mp(path, { method = 'GET', body, idempotencyKey, token } = {}) {
+  const tk = token || mpConfig().token;
+  if (!tk) throw new Error('Mercado Pago no está configurado para este sitio.');
   const res = await fetch(API + path, {
     method,
     headers: {
-      Authorization: `Bearer ${config.mercadopago.accessToken}`,
+      Authorization: `Bearer ${tk}`,
       'Content-Type': 'application/json',
       ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
     },
@@ -51,4 +53,7 @@ const refund = (id, amount) => mp(`/v1/payments/${encodeURIComponent(id)}/refund
   method: 'POST', body: { amount }, idempotencyKey: crypto.randomUUID(),
 });
 
-module.exports = { enabled, createPreference, getPayment, refund };
+/** Verifica un token (para el botón "Probar" del panel). */
+const whoami = (token) => mp('/users/me', { token });
+
+module.exports = { enabled, createPreference, getPayment, refund, whoami };

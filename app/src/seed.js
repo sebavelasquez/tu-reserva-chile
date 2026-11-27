@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   email: '',
   address: '',
   pay_webpay: '0',
+  webpay_env: 'integration',
   pay_mercadopago: '0',
   pay_transfer: '1',
   transfer_hours: '24',

@@ -18,10 +18,12 @@
 - **Diseño:** `themes/base/` = tema genérico configurable desde el panel → **Mi sitio** (colores, tipografías de una lista, logo, portada, textos, lugares, secciones activables, SEO). Contenido en tabla `content` (JSON validado por `src/content.js`); variables de plantilla en `src/site-render.js` (`{{x}}` escapado, `{{{x}}}` HTML generado con esc, `<!--section:x-->`). `/theme.css` por cliente.
 - **Diseño a medida:** `tenants/<slug>/views/` reemplaza vistas del tema base; `pages.json` = títulos; `public/` = medios; `seed.js` = datos iniciales (cabañas, extras, ajustes, contenido). Conguillío tiene todas sus páginas a medida.
 - **Fotos subidas:** `DATA_DIR/uploads/<slug>/` servidas en `/uploads/…`; se reducen a 2000 px en el navegador; el servidor valida la firma del archivo (JPG/PNG/WEBP), máx. 6 MB y 400 fotos por cliente.
-- **Panel:** pestañas nuevas *Mi sitio* y *Alojamientos y precios* (crear/eliminar, tipo, galería con orden).
+- **Panel:** pestañas *Mi sitio*, *Alojamientos y precios* (crear/eliminar, tipo, galería) y *Pagos*.
+- **Pagos por cliente (F3):** credenciales Webpay/Mercado Pago de CADA cliente en panel → Pagos, cifradas AES-256-GCM (`src/secrets.js`, tabla `secrets`, clave maestra `SECRETS_KEY`; en dev se genera `data/.secrets.key`). Nunca se devuelven ni se auditan. `src/payment-config.js` decide qué métodos están listos; modos de prueba sólo fuera de producción o con `ALLOW_TEST_PAYMENTS=true` (aviso visible en el sitio). Ya no hay credenciales de pago en .env.
+- **Correos por cliente:** remitente con nombre del alojamiento, *responder a* su email, colores de su marca, botón "Enviar correo de prueba" en Ajustes.
 - `src/`: config, platform, tenancy, db, seed (genérico), booking-core, webpay, mercadopago, mail, auth, countries, routes/{public,payments,admin}.
 - Scripts: `npm run tenant -- list|create|add-domain|remove-domain|suspend|activate`, `npm run create-admin -- <cliente> <email> <pass>`.
-- Pruebas: `npm test` (18: reservas, aislamiento entre clientes, fotos y Mi sitio). Dev: preview "conguillio" → http://localhost:3000 (Conguillío, admin en .env ADMIN_*) y http://demo.localhost:3000 (Hostal Demo con tema genérico, admin en .env DEMO_ADMIN_*).
+- Pruebas: `npm test` (21: reservas, aislamiento, fotos, Mi sitio y credenciales cifradas). Dev: preview "conguillio" → http://localhost:3000 (Conguillío, admin en .env ADMIN_*) y http://demo.localhost:3000 (Hostal Demo con tema genérico, admin en .env DEMO_ADMIN_*).
 
 ## Decisiones
 - Precios siempre calculados en servidor; extras por id+cantidad.
@@ -32,7 +34,7 @@
 ## Pendientes del dueño / Sebastián
 - [x] Hostinger: plan de Sebastián = **Unlimited Web Hosting** (= Business) → soporta Node.js (hasta 5 apps, Node 22/24). Límites: 120 s por petición, sin workers permanentes (la expiración de reservas ya se hace en cada petición, OK). Poner `DB_PATH` fuera de la carpeta que se redespliega.
 - [ ] Despliegue en Hostinger (crear app Node.js en hPanel, variables de entorno, dominio).
-- [ ] Método de pago: Mercado Pago (MP_ACCESS_TOKEN) y/o Webpay producción; completar datos bancarios en Panel → Ajustes.
+- [ ] Método de pago: Mercado Pago (Access Token) y/o Webpay producción → ingresarlos en Panel → Pagos del cliente; datos bancarios también ahí.
 - [ ] Probar Mercado Pago con credenciales TEST- (implementado, sin probar).
 - [ ] Confirmar precios (hoy los de Wix: $89.989/noche, Lleuque $100.000, +$10.000 por huésped sobre 2).
 - [ ] Confirmar política de cancelación (borrador tipo en `/condiciones`: 100% ≥15 días, 50% 14–7 días, 0% <7).
@@ -40,6 +42,7 @@
 
 ## Historial
 - 2026-11-27 · v1: sitio completo, reservas, Webpay integración probado OK, panel admin, seguridad, 7 pruebas.
+- 2026-11-27 · F3 (pagos y correos por cliente): credenciales cifradas por cliente en panel → Pagos, modos de prueba controlados, correos con marca + correo de prueba. 21 pruebas OK. Siguiente: primer despliegue de prueba en Hostinger (F5 parcial) o F4 superadmin.
 - 2026-11-27 · F2 (temas y contenido): tema base genérico + Mi sitio + biblioteca de fotos + crear alojamientos; Conguillío movido a diseño a medida (sin cambios visibles). 18 pruebas OK. Siguiente: F3 (credenciales de pago y correos por cliente) o primer despliegue de prueba en Hostinger.
 - 2026-11-27 · F0+F1 (plataforma multi-cliente): repo git, tenants por dominio, base por cliente, carpetas themes/base + tenants/<slug>, página tureservachile.cl provisoria, scripts de clientes, 15 pruebas OK. Subido a GitHub (privado): https://github.com/sebavelasquez/tu-reserva-chile (rama main). Siguiente: F2 (temas y contenido por cliente).
 - 2026-11-27 · v2: feedback de Sebastián (todo hecho y probado en navegador salvo Mercado Pago real):

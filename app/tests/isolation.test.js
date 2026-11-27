@@ -189,3 +189,63 @@ test('Mi sitio: secciones desactivadas no se muestran', async () => {
   assert.ok(!home.text.includes('id="bienvenida"'));
   assert.ok(home.text.includes('id="stays-title"'));
 });
+
+// ---------- F3: credenciales de pago por cliente ----------
+test('credenciales: se guardan cifradas, nunca se devuelven y no sirven en otro cliente', async () => {
+  const s = await loginDemo();
+  const KEY = 'A1B2C3D4E5F6A7B8C9D0A1B2C3D4E5F6A7B8C9D0A1B2C3D4E5F6A7B8C9D0ABCD';
+  const put = await req('hostaldemo.cl', 'PUT', '/api/admin/payments', { cookie: s.cookie, csrf: s.csrf, body: {
+    pay_webpay: true, pay_mercadopago: false, pay_transfer: true, webpay_env: 'production',
+    webpay_commerce_code: '597012345678', webpay_api_key: KEY, mp_access_token: '', transfer_hours: 24, transfer_info: 'Banco X',
+  } });
+  assert.equal(put.status, 200, put.text);
+  const get = await req('hostaldemo.cl', 'GET', '/api/admin/payments', { cookie: s.cookie });
+  assert.ok(!get.text.includes(KEY), 'la API Key no se devuelve');
+  assert.match(get.json.webpay.apiKey, /^••••ABCD$/);
+  // en la base queda cifrada
+  const demo = platform.getTenantBySlug('demo');
+  runWithTenant(demo, () => {
+    const row = db.prepare("SELECT value FROM secrets WHERE key = 'webpay_api_key'").get();
+    assert.ok(row && !row.value.includes(KEY) && row.value.startsWith('v1:'));
+    const { _decrypt } = require('../src/secrets');
+    assert.equal(_decrypt('webpay_api_key', row.value), KEY);
+    // el mismo valor cifrado no se puede usar en otro cliente (datos asociados)
+    runWithTenant(platform.getTenantBySlug('conguillio'), () => assert.throws(() => _decrypt('webpay_api_key', row.value)));
+  });
+  // la auditoría no guarda credenciales
+  runWithTenant(demo, () => {
+    const log = db.prepare("SELECT detail FROM audit_log WHERE action = 'payments.update'").all().map((r) => r.detail).join(' ');
+    assert.ok(!log.includes(KEY) && !log.includes('597012345678'));
+  });
+  // Conguillío no ve las credenciales del demo
+  const lc = await req('cabanasconguillio.com', 'POST', '/api/admin/login', { body: { email: 'admin@conguillio.test', password: PW } });
+  const gc = await req('cabanasconguillio.com', 'GET', '/api/admin/payments', { cookie: lc.headers['set-cookie'][0].split(';')[0] });
+  assert.equal(gc.json.webpay.commerceCode, '');
+});
+
+test('credenciales: validación y producción exige credenciales completas', async () => {
+  const s = await loginDemo();
+  const base = { pay_webpay: true, pay_mercadopago: true, pay_transfer: true, webpay_env: 'integration', webpay_commerce_code: '', webpay_api_key: '', mp_access_token: '', transfer_hours: 24, transfer_info: '' };
+  const put = (b) => req('hostaldemo.cl', 'PUT', '/api/admin/payments', { cookie: s.cookie, csrf: s.csrf, body: { ...base, ...b } });
+  assert.equal((await put({ webpay_commerce_code: '123' })).status, 400);
+  assert.equal((await put({ mp_access_token: 'cualquier-cosa' })).status, 400);
+  assert.equal((await put({ clear: ['webpay'], webpay_env: 'production' })).status, 400);
+  const ok = await put({ clear: ['webpay'] });
+  assert.equal(ok.status, 200);
+  assert.ok(ok.json.warnings.some((w) => /Mercado Pago/.test(w)), 'avisa que MP está activo sin token');
+  // los métodos ofrecidos al público reflejan la configuración del cliente
+  const cfg = await req('hostaldemo.cl', 'GET', '/api/config');
+  assert.deepEqual(cfg.json.paymentMethods.map((m) => m.id), ['webpay', 'transfer']); // webpay en modo prueba (desarrollo)
+});
+
+test('en producción no se aceptan pagos de prueba salvo ALLOW_TEST_PAYMENTS', () => {
+  const config = require('../src/config');
+  const { webpayConfig } = require('../src/payment-config');
+  const prev = { isProd: config.isProd, allow: config.allowTestPayments };
+  try {
+    config.isProd = true; config.allowTestPayments = false;
+    runWithTenant(platform.getTenantBySlug('conguillio'), () => assert.equal(webpayConfig().ready, false));
+    config.allowTestPayments = true;
+    runWithTenant(platform.getTenantBySlug('conguillio'), () => assert.equal(webpayConfig().ready, true));
+  } finally { config.isProd = prev.isProd; config.allowTestPayments = prev.allow; }
+});
