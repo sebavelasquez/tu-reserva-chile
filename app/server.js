@@ -282,5 +282,9 @@ async function start() {
   });
 }
 
-if (require.main === module) start();
+// Arranca siempre, salvo cuando lo cargan las pruebas automáticas (node --test).
+// Hostinger (LiteSpeed) carga este archivo envuelto, por eso no basta con require.main === module.
+if (require.main === module || !process.env.NODE_TEST_CONTEXT) {
+  start().catch((e) => { console.error('[inicio] no se pudo iniciar:', e); process.exit(1); });
+}
 module.exports = { createApp, housekeeping };
