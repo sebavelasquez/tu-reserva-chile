@@ -9,65 +9,83 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tu Reserva Chile · Reservas directas para tu alojamiento">
 <meta property="og:description" content="Tu web con reservas y pagos online, sin comisiones por reserva.">
-<meta name="theme-color" content="#0b2a24">
+<meta name="theme-color" content="#0d0f0c">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,500;1,700;1,800&display=swap">
 <link rel="stylesheet" href="styles.css">
 <script src="main.js" defer></script>
 </head>
 <body>
 <header class="nav" data-nav>
   <div class="wrap nav__in">
-    <a class="logo" href="#inicio" aria-label="Tu Reserva Chile, inicio"><span class="logo__mark" aria-hidden="true">TR</span><span>Tu Reserva <b>Chile</b></span></a>
+    <a class="logo" href="#inicio" aria-label="Tu Reserva Chile, inicio">
+      <span class="logo__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></span>
+      <span class="logo__txt">Tu Reserva <b>Chile</b></span>
+    </a>
     <nav class="nav__links" aria-label="Principal">
-      <a href="#beneficios">Beneficios</a><a href="#funciones">Funciones</a><a href="#ejemplo">Ejemplo</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
+      <a href="#beneficios">Beneficios</a><a href="#funciones">Funciones</a><a href="#ejemplo">Ejemplo</a><a href="#como">Cómo trabajamos</a><a href="#planes">Planes</a>
     </nav>
-    <a class="btn btn--sm btn--light" data-wa href="#contacto">Hablemos</a>
+    <a class="btn btn--sm btn--dark" data-wa href="#contacto">Hablemos</a>
   </div>
 </header>
 
 <main id="inicio">
-  <section class="hero">
-    <div class="wrap hero__grid">
-      <div class="hero__text">
-        <p class="kicker reveal">Para cabañas, domos, hostales y lodges del sur</p>
-        <h1 class="reveal">Tu web con <em>reservas directas</em>, sin pagar comisión por cada huésped.</h1>
-        <p class="lead reveal">Diseño moderno, calendario de disponibilidad, pagos con Webpay, Mercado Pago o transferencia y un panel simple para que administres todo desde el celular.</p>
-        <div class="hero__cta reveal">
-          <a class="btn btn--accent" data-wa href="#contacto">Quiero mi web</a>
-          <a class="btn btn--ghost" data-demo href="#ejemplo" target="_blank" rel="noopener">Ver un ejemplo en vivo →</a>
+  <!-- Portada con simulación de búsqueda guiada por el scroll -->
+  <section class="hero" data-hero>
+    <div class="hero__sticky">
+      <div class="wrap hero__grid">
+        <div class="hero__text">
+          <p class="kicker">Para cabañas, domos, hostales y lodges</p>
+          <h1>Tu web con <mark>reservas directas</mark>, sin pagar comisión por cada huésped.</h1>
+          <p class="lead">Diseño moderno, calendario de disponibilidad, pagos con Webpay, Mercado Pago o transferencia y un panel simple para administrar todo desde el celular.</p>
+          <div class="cta-row">
+            <a class="btn btn--lime" data-wa href="#contacto">Quiero mi web</a>
+            <a class="btn btn--line" href="#ejemplo">Ver un ejemplo en vivo</a>
+          </div>
+          <ul class="ticks"><li>Lista en 1–2 semanas</li><li>Tu dominio y tus datos son tuyos</li><li>Soporte de una persona real</li></ul>
         </div>
-        <ul class="ticks reveal">
-          <li>Lista en 1–2 semanas</li><li>Tu dominio y tus datos son tuyos</li><li>Soporte de una persona real</li>
-        </ul>
+
+        <div class="mock" data-mock aria-hidden="true">
+          <div class="mock__bar"><i></i><i></i><i></i><span>tualojamiento.cl</span></div>
+          <div class="mock__body">
+            <p class="mock__title">Encuentra tu cabaña</p>
+            <div class="mock__search">
+              <div class="f f--in"><small>Llegada</small><span class="ph">Agregar fecha</span><b>12 ene</b></div>
+              <div class="f f--out"><small>Salida</small><span class="ph">Agregar fecha</span><b>15 ene</b></div>
+              <div class="f f--g"><small>Huéspedes</small><span class="ph">¿Cuántos?</span><b>2 personas</b></div>
+              <div class="go"><span class="go__txt">Buscar</span><span class="spin"></span></div>
+            </div>
+            <div class="mock__cal">
+              <div class="cal">
+                <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+                <i>5</i><i>6</i><i>7</i><i>8</i><i>9</i><i>10</i><i>11</i>
+                <i class="d1">12</i><i class="r">13</i><i class="r">14</i><i class="d2">15</i><i>16</i><i>17</i><i>18</i>
+              </div>
+            </div>
+            <p class="mock__status"><span class="st st--search">Buscando disponibilidad…</span><span class="st st--found">3 alojamientos disponibles · 3 noches</span></p>
+            <div class="mock__results">
+              <div class="res res--1"><div class="res__img ph1"></div><div><b>Cabaña Coihue</b><small>Hasta 4 · tinaja</small></div><em>$225.000</em></div>
+              <div class="res res--2"><div class="res__img ph2"></div><div><b>Domo Estrellas</b><small>Hasta 3 · vista al volcán</small></div><em>$267.000</em></div>
+              <div class="res res--3"><div class="res__img ph3"></div><div><b>Cabaña Lenga</b><small>Hasta 6 · 2 habitaciones</small></div><em>$300.000</em></div>
+            </div>
+          </div>
+          <div class="mock__toast"><span>✓</span> Reserva confirmada · pagada con Webpay</div>
+        </div>
       </div>
-      <div class="mock reveal" aria-hidden="true" data-tilt>
-        <div class="mock__bar"><i></i><i></i><i></i><span>tualojamiento.cl</span></div>
-        <div class="mock__hero">
-          <div class="mock__title">Tu refugio en medio del bosque</div>
-          <div class="mock__search"><span>Llegada<br><b>12 ene</b></span><span>Salida<br><b>15 ene</b></span><span>Huéspedes<br><b>2</b></span><em>Buscar</em></div>
-        </div>
-        <div class="mock__cards">
-          <div class="mock__card"><div class="ph ph--a"></div><b>Cabaña Coihue</b><small>desde $75.000 / noche</small></div>
-          <div class="mock__card"><div class="ph ph--b"></div><b>Domo Estrellas</b><small>desde $89.000 / noche</small></div>
-        </div>
-        <div class="mock__toast">✓ Reserva confirmada · pagada con Webpay</div>
-      </div>
+      <div class="hero__hint" aria-hidden="true">Desliza para ver cómo reserva un huésped ↓</div>
     </div>
   </section>
 
   <section class="band" aria-label="Plataformas compatibles">
-    <div class="wrap band__in">
-      <span>Pagos con</span><b>Webpay</b><b>Mercado Pago</b><b>Transferencia</b><span class="dot">·</span><span>Sincroniza con</span><b>Airbnb</b><b>Booking.com</b>
-    </div>
+    <div class="wrap band__in"><span>Pagos con</span><b>Webpay</b><b>Mercado Pago</b><b>Transferencia</b><i></i><span>Sincroniza con</span><b>Airbnb</b><b>Booking.com</b></div>
   </section>
 
   <section class="section" id="beneficios">
     <div class="wrap">
       <p class="kicker reveal">¿Por qué tener tu propia web de reservas?</p>
-      <h2 class="h2 reveal">Cada reserva directa es dinero que <em>no</em> se va en comisiones.</h2>
+      <h2 class="h2 reveal">Cada reserva directa es dinero que <mark>no</mark> se va en comisiones.</h2>
       <div class="calc reveal" data-calc>
         <div class="calc__in">
           <label>Precio promedio por noche <output data-out="price">$80.000</output><input type="range" min="30000" max="250000" step="5000" value="80000" data-in="price"></label>
@@ -77,26 +95,26 @@
         <div class="calc__out"><span>Ahorras aproximadamente</span><strong data-saving>$72.000</strong><span>al mes en comisiones</span><small>Cálculo referencial. Booking cobra entre 15% y 18% por reserva.</small></div>
       </div>
       <div class="grid3">
-        <article class="card reveal"><span class="ico">💸</span><h3>Más margen</h3><p>Las reservas que llegan por tu web no pagan comisión. Con una o dos al mes, la web se paga sola.</p></article>
-        <article class="card reveal"><span class="ico">🤝</span><h3>Relación directa</h3><p>Conoces a tus huéspedes, tienes su contacto y puedes invitarlos a volver con promociones propias.</p></article>
-        <article class="card reveal"><span class="ico">🌲</span><h3>Tu marca, tu estilo</h3><p>Una web que muestra tu lugar como se merece, rápida en el celular y lista para Google.</p></article>
+        <article class="card reveal"><h3>Más margen</h3><p>Las reservas que llegan por tu web no pagan comisión. Con una o dos al mes, la web se paga sola.</p></article>
+        <article class="card reveal"><h3>Relación directa</h3><p>Conoces a tus huéspedes, tienes su contacto y puedes invitarlos a volver con promociones propias.</p></article>
+        <article class="card reveal"><h3>Tu marca, tu estilo</h3><p>Una web que muestra tu lugar como se merece, rápida en el celular y lista para Google.</p></article>
       </div>
     </div>
   </section>
 
-  <section class="section section--alt" id="funciones">
+  <section class="section section--soft" id="funciones">
     <div class="wrap">
       <p class="kicker reveal">Todo lo que necesitas</p>
       <h2 class="h2 reveal">Hecho para alojamientos, no una plantilla genérica.</h2>
       <div class="features">
-        <div class="feat reveal"><h3>Buscador de fechas y calendario</h3><p>El huésped elige fechas y ve al tiro qué está disponible, con el precio total.</p></div>
-        <div class="feat reveal"><h3>Pagos online seguros</h3><p>Webpay, Mercado Pago o transferencia. El dinero llega directo a tu cuenta.</p></div>
-        <div class="feat reveal"><h3>Extras y promociones</h3><p>Tinaja, leña, desayuno… y promos como “tinaja a $1 reservando 3 noches”.</p></div>
-        <div class="feat reveal"><h3>Sincroniza Airbnb y Booking</h3><p>Si también publicas ahí, la disponibilidad se comparte sola y evitas reservas dobles.</p></div>
-        <div class="feat reveal"><h3>Panel simple</h3><p>Bloquea fechas, cambia precios, crea temporadas y edita textos y fotos tú mismo.</p></div>
-        <div class="feat reveal"><h3>Avisos por correo y WhatsApp</h3><p>Confirmaciones automáticas para el huésped y aviso para ti en cada reserva.</p></div>
-        <div class="feat reveal"><h3>Seguridad de verdad</h3><p>HTTPS, contraseñas cifradas, credenciales de pago cifradas y respaldos diarios.</p></div>
-        <div class="feat reveal"><h3>Listo para Google</h3><p>Páginas rápidas, títulos y descripciones optimizados, y redirecciones desde tu web antigua.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14.5h3"/></svg></span><h3>Buscador y calendario</h3><p>El huésped elige fechas y ve al tiro qué está disponible, con el precio total.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M7 15h4"/></svg></span><h3>Pagos online seguros</h3><p>Webpay, Mercado Pago o transferencia. El dinero llega directo a tu cuenta.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2.5 8h19v4h-19zM12 8v12"/><path d="M12 8c-1.6-3.2-5-3.4-5-1.5S10 8 12 8c2 0 5 .4 5-1.5S13.6 4.8 12 8"/></svg></span><h3>Extras y promociones</h3><p>Tinaja, leña, desayuno… y promos como “tinaja a $1 reservando 3 noches”.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><path d="M20 8.5A8 8 0 0 0 6 5.3L4 7.5M4 15.5a8 8 0 0 0 14 3.2l2-2.2"/><path d="M4 3.5v4h4M20 20.5v-4h-4"/></svg></span><h3>Airbnb y Booking</h3><p>La disponibilidad se sincroniza sola y evitas reservas dobles.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><h3>Panel simple</h3><p>Bloquea fechas, cambia precios, crea temporadas y edita textos y fotos.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/><path class="fill" d="M8.7 7.6c.2-.4.4-.4.6-.4h.5c.2 0 .4 0 .5.4l.7 1.7c.1.2 0 .4-.1.6l-.4.5c-.1.2-.2.3 0 .6.4.7 1 1.3 1.6 1.8.6.5 1.1.7 1.5.9.2.1.4.1.5-.1l.6-.7c.2-.2.3-.2.5-.1l1.6.8c.2.1.4.2.4.3.1.2.1.8-.2 1.3-.3.6-1.3 1-1.8 1-.5.1-1.1.2-3.4-.8-2.8-1.1-4.5-3.9-4.6-4.1-.1-.2-1-1.4-1-2.7s.7-1.9 1-2.2Z"/></svg></span><h3>Avisos por WhatsApp y correo</h3><p>Confirmación automática para el huésped y aviso para ti en cada reserva.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.4 3.2 8.2 7.5 9 4.3-.8 7.5-4.6 7.5-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></span><h3>Seguridad de verdad</h3><p>HTTPS, contraseñas y credenciales de pago cifradas, respaldos diarios.</p></div>
+        <div class="feat reveal"><span class="feat__ico"><svg viewBox="0 0 24 24"><path d="M20.5 12A8.5 8.5 0 1 1 17.9 5.9"/><path d="M20.5 12H12.5"/></svg></span><h3>Listo para Google</h3><p>Páginas rápidas, buenos títulos y redirecciones desde tu web antigua.</p></div>
       </div>
     </div>
   </section>
@@ -106,22 +124,28 @@
       <div class="reveal">
         <p class="kicker">Ejemplo en vivo</p>
         <h2 class="h2">Cabañas y domos junto al Parque Nacional Conguillío</h2>
-        <p class="lead">Diseño a medida con video, animaciones al hacer scroll, 8 alojamientos, promociones de tinaja y pagos online. Navégala desde tu celular y prueba hacer una reserva: está en modo de prueba, así que no se cobra nada.</p>
-        <a class="btn btn--accent" data-demo href="#" target="_blank" rel="noopener">Abrir el ejemplo →</a>
+        <p class="lead">Diseño a medida con video, animaciones al hacer scroll, 8 alojamientos, promociones de tinaja y pagos online. Está <strong>funcionando dentro del teléfono</strong>: desliza y toca como si fuera tu celular. Es una versión de prueba, así que no se cobra nada.</p>
+        <a class="btn btn--dark" data-demo href="#" target="_blank" rel="noopener">Abrir en pantalla completa ↗</a>
       </div>
-      <div class="phone reveal" aria-hidden="true"><div class="phone__screen"><div class="phone__hero"><span>Tu refugio en el bosque</span></div><div class="phone__row"></div><div class="phone__row phone__row--short"></div><div class="phone__btn">Reservar</div></div></div>
+      <div class="phone reveal">
+        <div class="phone__notch" aria-hidden="true"></div>
+        <div class="phone__screen">
+          <iframe data-demo-frame title="Ejemplo en vivo: web de Cabañas Conguillío" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="section section--alt" id="como">
+  <section class="section section--dark" id="como">
     <div class="wrap">
-      <p class="kicker reveal">Cómo trabajamos</p>
+      <p class="kicker kicker--lime reveal">Cómo trabajamos</p>
       <h2 class="h2 reveal">De la conversación a tu web publicada.</h2>
-      <ol class="steps">
-        <li class="reveal"><b>1</b><h3>Conversamos</h3><p>Me cuentas de tu lugar, tus alojamientos, precios y cómo quieres cobrar.</p></li>
-        <li class="reveal"><b>2</b><h3>Diseño y carga</h3><p>Armo tu web con tus fotos y textos, y te la muestro antes de publicar.</p></li>
-        <li class="reveal"><b>3</b><h3>Publicación</h3><p>La conectamos a tu dominio, activamos pagos y la sincronizamos con Airbnb/Booking.</p></li>
-        <li class="reveal"><b>4</b><h3>Tú administras</h3><p>Te enseño el panel en una videollamada y quedo disponible para lo que necesites.</p></li>
+      <ol class="steps" data-steps>
+        <li class="step"><span class="step__n">Paso 1</span><h3>Conversamos</h3><p>Me cuentas de tu lugar, tus alojamientos, precios y cómo quieres cobrar.</p></li>
+        <li class="step"><span class="step__n">Paso 2</span><h3>Diseño y carga</h3><p>Armo tu web con tus fotos y textos, y te la muestro antes de publicar.</p></li>
+        <li class="step"><span class="step__n">Paso 3</span><h3>Publicación</h3><p>La conectamos a tu dominio, activamos pagos y la sincronizamos con Airbnb/Booking.</p></li>
+        <li class="step"><span class="step__n">Paso 4</span><h3>Tú administras</h3><p>Te enseño el panel en una videollamada y quedo disponible para lo que necesites.</p></li>
+        <li class="steps__line" aria-hidden="true"><span data-steps-fill></span></li>
       </ol>
     </div>
   </section>
@@ -136,7 +160,7 @@
           <p class="plan__price"><b data-price="essential-month">$19.990</b><span>/ mes</span></p>
           <p class="plan__setup">Implementación <b data-price="essential-setup">$190.000</b> (pago único)</p>
           <ul><li>Diseño base con tus colores, logo y fotos</li><li>Reservas, calendario y extras</li><li>Pagos online y transferencia</li><li>Sincronización Airbnb/Booking</li><li>Hosting, HTTPS y respaldos</li><li>Soporte por WhatsApp · 30 min de cambios al mes</li></ul>
-          <a class="btn btn--outline btn--block" data-wa data-plan="Esencial" href="#contacto">Quiero el plan Esencial</a>
+          <a class="btn btn--line-dark btn--block" data-wa data-plan="Esencial" href="#contacto">Quiero el plan Esencial</a>
         </article>
         <article class="plan plan--pro reveal">
           <span class="plan__badge">Más completo</span>
@@ -144,14 +168,14 @@
           <p class="plan__price"><b data-price="pro-month">$29.990</b><span>/ mes</span></p>
           <p class="plan__setup">Implementación <b data-price="pro-setup">$490.000</b> (pago único)</p>
           <ul><li>Todo lo del plan Esencial</li><li>Diseño a medida con animaciones y video</li><li>Secciones especiales (qué hacer, sobre ustedes…)</li><li>Migración y redirecciones desde tu web antigua</li><li>1 hora de cambios al mes y prioridad</li></ul>
-          <a class="btn btn--accent btn--block" data-wa data-plan="Pro" href="#contacto">Quiero el plan Pro</a>
+          <a class="btn btn--lime btn--block" data-wa data-plan="Pro" href="#contacto">Quiero el plan Pro</a>
         </article>
       </div>
       <p class="fine reveal">Pagando el año por adelantado son 10 meses: 2 de regalo. Precios en pesos chilenos. Tu dominio y tus datos son siempre tuyos.</p>
     </div>
   </section>
 
-  <section class="section section--alt" id="preguntas">
+  <section class="section section--soft" id="preguntas">
     <div class="wrap faq">
       <p class="kicker reveal">Preguntas frecuentes</p>
       <h2 class="h2 reveal">Lo que suelen preguntar.</h2>
@@ -167,9 +191,9 @@
     <div class="wrap cta__in reveal">
       <h2>¿Conversamos sobre tu alojamiento?</h2>
       <p>Cuéntame de tu lugar y te muestro cómo se vería tu web. Sin compromiso.</p>
-      <div class="hero__cta">
-        <a class="btn btn--accent btn--lg" data-wa href="#">Escríbeme por WhatsApp</a>
-        <a class="btn btn--ghost btn--lg" data-mail href="#">Enviar un email</a>
+      <div class="cta-row cta-row--center">
+        <a class="btn btn--lime btn--lg" data-wa href="#">Escríbeme por WhatsApp</a>
+        <a class="btn btn--line btn--lg" data-mail href="#">Enviar un email</a>
       </div>
     </div>
   </section>
@@ -177,10 +201,12 @@
 
 <footer class="foot">
   <div class="wrap foot__in">
-    <span class="logo"><span class="logo__mark" aria-hidden="true">TR</span><span>Tu Reserva <b>Chile</b></span></span>
+    <span class="logo"><span class="logo__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></span><span class="logo__txt">Tu Reserva <b>Chile</b></span></span>
     <span>© <span data-year></span> Tu Reserva Chile · Webs de reserva para alojamientos</span>
   </div>
 </footer>
-<a class="wa" data-wa href="#" aria-label="Escríbenos por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7Z"/></svg></a>
+<a class="wa" data-wa href="#" aria-label="Escríbenos por WhatsApp">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5A12.4 12.4 0 0 0 5.3 22.2L3.6 28.4l6.4-1.7A12.4 12.4 0 1 0 16 3.5Z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path fill="#fff" d="M11.6 9.9c.3-.6.6-.6.9-.6h.7c.2 0 .6 0 .8.6l1 2.4c.1.3 0 .6-.1.8l-.6.8c-.2.2-.3.4 0 .8.6 1 1.4 1.8 2.3 2.5.8.7 1.6 1 2.1 1.2.3.1.6.1.8-.1l.9-1c.2-.3.5-.3.8-.2l2.3 1.1c.3.1.5.2.6.4.1.3.1 1.1-.3 1.9-.4.8-1.9 1.5-2.6 1.5-.7.1-1.6.3-4.9-1.1-4-1.6-6.4-5.6-6.6-5.9-.2-.3-1.5-2-1.5-3.9 0-1.9 1-2.8 1.4-3.2Z"/></svg>
+</a>
 </body>
 </html>

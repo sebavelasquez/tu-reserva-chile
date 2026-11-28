@@ -124,8 +124,17 @@ function createApp() {
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     crossOriginEmbedderPolicy: false,
   }));
+  // Las páginas públicas de los sitios se pueden mostrar SÓLO dentro de la web de la plataforma
+  // (vitrina de ejemplos). Panel admin, API y superadmin siguen sin poder mostrarse en otra página.
+  const showcase = [`https://${config.platformDomain}`, `https://www.${config.platformDomain}`, ...(config.isProd ? [] : ['http://localhost:4000'])];
   app.use((req, res, next) => {
     res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    const p = req.path;
+    if ((req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/admin') && !p.startsWith('/api') && !p.startsWith('/superadmin')) {
+      const csp = res.get('Content-Security-Policy');
+      if (csp) res.set('Content-Security-Policy', csp.replace("frame-ancestors 'none'", `frame-ancestors ${showcase.join(' ')}`));
+      res.removeHeader('X-Frame-Options');
+    }
     next();
   });
   app.use(cookieParser());
