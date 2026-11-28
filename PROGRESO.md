@@ -48,7 +48,7 @@
 - [ ] Confirmar política de cancelación (borrador tipo en `/condiciones`: 100% ≥15 días, 50% 14–7 días, 0% <7).
 - [ ] SMTP: falta SMTP_PASS (contraseña de aplicación Gmail de Sebastián). Al entregar, cambiar OWNER_EMAIL a cabanasconguillio@gmail.com.
 
-- ⚠️ **El superadmin hoy sólo funciona en el PC** (http://plataforma.localhost:3000/superadmin con el servidor de desarrollo encendido). En línea no existe: tureservachile.cl es la web comercial estática y el Web App de Hostinger está en modo single (Conguillío). Se habilita en línea con el VPS/modo multi (F5). La cuenta se crea con `npm run superadmin -- <email> <clave>` (las variables SUPER_ADMIN_* de .env son sólo referencia, el código no las lee).
+- ⚠️ **El superadmin hoy sólo funciona en el PC** (http://plataforma.localhost:3000/superadmin con el servidor de desarrollo encendido). En línea no existe: tureservachile.cl es la web comercial estática y el Web App de Hostinger está en modo single (Conguillío). Se habilita en línea con el VPS/modo multi (F5). La cuenta se crea con `npm run superadmin -- <email> <clave>` (las variables SUPER_ADMIN_* de .env son sólo referencia, el código no las lee). Si el código 2FA sale "incorrecto": revisar la hora del PC (2026-11-28 el PC de Sebastián estaba 57 s adelantado y sin sincronizar; TOTP tolera ±30 s).
 
 ## Historial
 - 2026-11-27 · v1: sitio completo, reservas, Webpay integración probado OK, panel admin, seguridad, 7 pruebas.

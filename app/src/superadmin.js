@@ -133,7 +133,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     return res.json({ enroll: true, csrf });
   }
   const counter = totp.verify(openPlatform('totp', a.totp_secret), p.data.code, a.totp_last);
-  if (counter === null) { paudit(a.email, 'super.login.bad_code', null, req.ip); return res.status(401).json({ error: p.data.code ? 'Código incorrecto o vencido' : 'Ingresa el código de tu app de verificación', needCode: true }); }
+  if (counter === null) { paudit(a.email, 'super.login.bad_code', null, req.ip); return res.status(401).json({ error: p.data.code ? 'Código incorrecto o vencido. Si se repite, revisa que la hora del teléfono y del computador estén en automático.' : 'Ingresa el código de tu app de verificación', needCode: true }); }
   pdb.prepare('UPDATE superadmins SET totp_last = ? WHERE id = ?').run(counter, a.id);
   const csrf = newSession(res, a.id, 'full', req.ip);
   paudit(a.email, 'super.login.ok', null, req.ip);
@@ -154,7 +154,7 @@ router.post('/2fa/confirm', requireSuper('enroll'), (req, res) => {
   if (!s?.pending_secret) return res.status(400).json({ error: 'Primero genera el código QR/clave.' });
   const secret = openPlatform('totp', s.pending_secret);
   const counter = totp.verify(secret, String(req.body?.code || ''));
-  if (counter === null) return res.status(400).json({ error: 'Código incorrecto. Revisa la hora de tu teléfono e intenta de nuevo.' });
+  if (counter === null) return res.status(400).json({ error: 'Código incorrecto. Revisa que la hora del teléfono y la del computador/servidor estén en automático (una diferencia de más de 30 segundos invalida el código).' });
   pdb.prepare('UPDATE superadmins SET totp_secret = ?, totp_last = ? WHERE id = ?').run(sealPlatform('totp', secret), counter, req.super.admin_id);
   pdb.prepare('DELETE FROM super_sessions WHERE admin_id = ?').run(req.super.admin_id);
   const csrf = newSession(res, req.super.admin_id, 'full', req.ip);
