@@ -130,9 +130,26 @@
       <div class="phone reveal">
         <div class="phone__notch" aria-hidden="true"></div>
         <div class="phone__screen">
-          <video data-phone-video muted loop playsinline preload="none" poster="media/ejemplo-celular.webp" aria-label="Video: así se navega la web de Cabañas Conguillío en un celular">
-            <source src="media/ejemplo-celular.mp4" type="video/mp4">
-          </video>
+          <div class="phone__status" aria-hidden="true">
+            <span>9:41</span>
+            <svg viewBox="0 0 40 12" width="40" height="12"><path d="M1 9h2v2H1zM5 7h2v4H5zM9 5h2v6H9zM13 3h2v8h-2z" fill="currentColor"/><rect x="21" y="2" width="15" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-opacity=".45"/><rect x="22.6" y="3.6" width="10" height="4.8" rx="1.2" fill="currentColor"/><path d="M37.5 5v2" stroke="currentColor" stroke-opacity=".45" stroke-linecap="round"/></svg>
+          </div>
+          <div class="phone__page">
+            <video data-phone-video muted loop playsinline preload="none" poster="media/ejemplo-celular.webp" aria-label="Video: así se navega la web de Cabañas Conguillío en un celular">
+              <source src="media/ejemplo-celular.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="phone__bar" aria-hidden="true">
+            <div class="phone__url"><svg viewBox="0 0 24 24" width="11" height="11"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>tualojamiento.tureservachile.cl</div>
+            <div class="phone__tools">
+              <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+              <svg viewBox="0 0 24 24" style="opacity:.35"><path d="M9 5l7 7-7 7"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v8h14v-8"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M4 5.5C7 4 9.5 4 12 6c2.5-2 5-2 8-.5V19c-3-1.5-5.5-1.5-8 .5-2.5-2-5-2-8-.5z"/><path d="M12 6v13.5"/></svg>
+              <svg viewBox="0 0 24 24"><rect x="4" y="7" width="12" height="13" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10"/></svg>
+            </div>
+            <div class="phone__home"></div>
+          </div>
         </div>
       </div>
     </div>
