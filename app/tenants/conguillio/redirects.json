@@ -1,0 +1,8 @@
+{
+  "/mi-lugar": "/cabanas",
+  "/mi-lugar/*": "/cabanas",
+  "/contactame": "/contacto",
+  "/conguillio": "/que-hacer",
+  "/que-hacer-en-melipeuco": "/que-hacer",
+  "/reservas": "/reservar"
+}

@@ -191,6 +191,28 @@ function createApp() {
   app.use('/api', require('./src/routes/public'));
   app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
 
+  // ---------- Redirecciones 301 del sitio anterior (tenants/<slug>/redirects.json) ----------
+  // { "/ruta-vieja": "/ruta-nueva", "/prefijo/*": "/destino" }. Sólo destinos internos (evita redirecciones abiertas).
+  const redirectCache = new Map();
+  function redirectsFor(tenant) {
+    if (config.isProd && redirectCache.has(tenant.slug)) return redirectCache.get(tenant.slug);
+    const file = path.join(tenant.siteDir, 'redirects.json');
+    let map = {};
+    try { map = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}; } catch (e) { console.error(`[redirects] ${tenant.slug}:`, e.message); }
+    const safe = Object.entries(map).filter(([from, to]) => typeof to === 'string' && /^\/(?!\/)[^\s\\]*$/.test(to) && from.startsWith('/'));
+    redirectCache.set(tenant.slug, safe);
+    return safe;
+  }
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const p = req.path.toLowerCase().replace(/\/+$/, '') || '/';
+    for (const [from, to] of redirectsFor(req.tenant)) {
+      const f = from.toLowerCase();
+      if (f.endsWith('/*') ? (p === f.slice(0, -2) || p.startsWith(f.slice(0, -1))) : p === f) return res.redirect(301, to);
+    }
+    next();
+  });
+
   // ---------- Páginas ----------
   for (const [route, [view, title, description, nav]] of Object.entries(PAGES)) {
     app.get(route, (req, res) => render(req, res, view, { ...pageMeta(req, route, title, description), nav, canonical: req.siteUrl + route }));
