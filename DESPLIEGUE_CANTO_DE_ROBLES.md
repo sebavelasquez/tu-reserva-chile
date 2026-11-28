@@ -35,7 +35,7 @@ Antes del primer despliegue, entra a **Variables de entorno**, usa **Importar** 
 | `BASE_URL` | dejar el placeholder por ahora | Mientras diga REEMPLAZAR se ignora y se usa el dominio de la visita |
 | `PLATFORM_NAME` | `Tu Reserva Chile` | |
 | `PLATFORM_DOMAIN` | `tureservachile.cl` | |
-| `TRUST_PROXY` | `3` | El mismo valor verificado en Conguillío |
+| `TRUST_PROXY` | `1` | En el subdominio hay un solo proxy delante de la app (`forwardedHops: 1`). Con 3, un visitante podría inventar su IP con la cabecera X-Forwarded-For y saltarse el límite de intentos de login |
 | `ALLOW_TEST_PAYMENTS` | `false` | Pagos reales; la transferencia funciona igual |
 | `SECRETS_KEY` | (la del archivo) | **La misma de Conguillío.** No la cambies, porque hace falta para pasar todo a un VPS más adelante |
 | `ADMIN_EMAIL` | `admin@tureservachile.cl` | Usuario del panel |
@@ -46,7 +46,8 @@ Después, **Desplegar**.
 ## 3. Comprobar que quedó en línea
 
 1. Abre `https://<dominio-temporal>/api/health`. Debe responder `"ok":true` y `"storage":"ok"`.
-   - Revisa también `"clientIpResolved": true`. Si dice `false`, ajusta `TRUST_PROXY` igual que en Conguillío y vuelve a desplegar.
+   - Revisa también `"clientIpResolved": true`, y que `forwardedHops` coincida con `TRUST_PROXY`.
+   - Prueba anti-suplantación: `curl -H "X-Forwarded-For: 203.0.113.9" https://<dominio>/api/health` debe dar `"clientIpResolved": false`. Eso significa que la IP inventada se ignora. Si da `true`, `TRUST_PROXY` está demasiado alto.
 2. Abre la portada. Debe verse el video del Salto El Claro y "Canto de Robles". Revisa **La Cabaña**, **Qué hacer en Pucón** y **Contacto**.
 3. Abre `https://<dominio-temporal>/admin` e inicia sesión con `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
 4. Cuando el login funcione, puedes **borrar `ADMIN_PASSWORD`** de las variables. El usuario ya quedó guardado en la base.
