@@ -12,6 +12,7 @@ app/data/
 
 # Material de origen pesado (no se despliega)
 media_raw/
+media_raw_*/
 *.avif
 
 # Sistema / editores

@@ -14,6 +14,35 @@ const ICON_WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-
 const ICON_IG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" class="fill"/></svg>';
 const ICON_FB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8.5a.5.5 0 0 1 .5-.5Z"/></svg>';
 
+const ICON_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>';
+const decimal = (n, d) => Number(n).toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false });
+// Número animado al aparecer en pantalla (core.js → initCounters). El texto inicial ya es el valor final (sin JS se ve bien).
+const counter = (n, d = 0) => `<span data-count="${Number(n)}" data-decimals="${d}">${decimal(n, d)}</span>`;
+const stars = (n) => `<span class="stars" role="img" aria-label="${n} de 5 estrellas">${ICON_STAR.repeat(Math.round(n))}</span>`;
+
+/** HTML de "Opiniones reales": nota general, notas por categoría, lo más mencionado y reseñas. */
+function reviewsHtml(r) {
+  const maxH = Math.max(1, ...r.highlights.map((h) => h.count));
+  return {
+    reviewsScore: r.rating ? counter(r.rating, 2) : '',
+    reviewsStars: r.rating ? stars(r.rating) : '',
+    reviewsCount: r.count ? counter(r.count) : '',
+    reviewsCategories: r.categories.filter((x) => x.label).map((x) => `<li data-reveal>
+        <span class="rv-cat__label">${esc(x.label)}</span><strong class="rv-cat__score">${counter(x.score, 1)}</strong>
+        <span class="rv-bar" aria-hidden="true"><i data-bar="${(x.score / 5).toFixed(3)}"></i></span></li>`).join(''),
+    reviewsHighlights: r.highlights.filter((x) => x.label).map((x) => `<li data-reveal>
+        <span class="rv-hl__label">${esc(x.label)}</span><span class="rv-hl__count">${counter(x.count)} <small>menciones</small></span>
+        <span class="rv-bar" aria-hidden="true"><i data-bar="${(x.count / maxH).toFixed(3)}"></i></span></li>`).join(''),
+    reviewsItems: r.items.filter((x) => x.text).map((x) => `<figure class="rv-card" data-reveal>
+        ${stars(x.stars)}
+        <blockquote>${paragraphs(x.text)}</blockquote>
+        <figcaption><span class="rv-card__avatar" aria-hidden="true">${esc(initials(x.name || '?'))}</span>
+          <span><strong>${esc(x.name)}</strong>${[x.origin, x.date].filter(Boolean).length ? `<small>${esc([x.origin, x.date].filter(Boolean).join(' · '))}</small>` : ''}</span></figcaption>
+      </figure>`).join(''),
+    reviewsLink: r.url ? `<a class="link-arrow" href="${esc(r.url)}" target="_blank" rel="noopener">Ver ${r.count ? `las ${esc(r.count)} reseñas` : 'las reseñas'} en ${esc(r.source || 'la fuente original')} <span aria-hidden="true">→</span></a>` : '',
+  };
+}
+
 function siteVars(tenant, settings, c) {
   const name = tenant.name;
   const wa = (settings.whatsapp || '').replace(/\D/g, '');
@@ -22,6 +51,9 @@ function siteVars(tenant, settings, c) {
   if (!c.explore.items.length) sections.explore = false;
   if (!c.quote.text) sections.quote = false;
   if (!c.location.map_query && !c.location.text && !settings.address) sections.location = false;
+  const r = c.reviews;
+  if (!r.rating && !r.items.some((x) => x.text)) sections.reviews = false;
+  if (!r.items.some((x) => x.text)) sections.reviewItems = false;
 
   const vars = {
     siteName: name,
@@ -40,6 +72,8 @@ function siteVars(tenant, settings, c) {
     mapUrl: c.location.map_query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.location.map_query)}` : '',
     mapEmbed: c.location.map_query ? `https://www.google.com/maps?q=${encodeURIComponent(c.location.map_query)}&z=12&output=embed` : '',
     year: String(new Date().getFullYear()),
+    reviewsTitle: r.title, reviewsText: r.text, reviewsSource: r.source, reviewsBadge: r.badge,
+    reviewsRating: r.rating ? decimal(r.rating, 2) : '', reviewsTotal: r.count ? String(r.count) : '',
   };
 
   const socials = [
@@ -49,6 +83,7 @@ function siteVars(tenant, settings, c) {
   ].filter(Boolean).join('');
 
   const raw = {
+    ...reviewsHtml(r),
     brandMark: c.brand.logo ? imgTag(c.brand.logo, '', 'width="44" height="44"') : `<span class="brand__mono" aria-hidden="true">${esc(initials(name))}</span>`,
     footerLogo: c.brand.logo ? imgTag(c.brand.logo, name, 'width="88" height="88" loading="lazy"') : `<span class="brand__mono brand__mono--lg" aria-hidden="true">${esc(initials(name))}</span>`,
     heroMedia: imgTag(c.hero.image, '', 'fetchpriority="high"'),
@@ -94,4 +129,4 @@ function siteVars(tenant, settings, c) {
   return { vars, raw, sections };
 }
 
-module.exports = { siteVars, esc };
+module.exports = { siteVars, esc, counter };

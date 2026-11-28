@@ -1,0 +1,7 @@
+{
+  "/cabanas": "/la-cabana",
+  "/cabanas/*": "/la-cabana",
+  "/alojamientos": "/la-cabana",
+  "/sobre-nosotros": "/la-cabana",
+  "/sobre-mi": "/la-cabana"
+}

@@ -1,0 +1,7 @@
+{
+  "/": { "title": "Cabaña en el bosque a 10 minutos de Pucón", "description": "Cabaña para 2 personas con chimenea a leña, en una parcela de 5.000 m² a 10 minutos de Pucón y 9 del Salto El Claro. Nota 4,98 en Airbnb. Reserva online." },
+  "/la-cabana": { "title": "La Cabaña", "description": "Cabaña para dos con dormitorio, living con chimenea, cocina equipada, baño y terraza, rodeada de bosque en Pucón. Desde $70.000 la noche.", "view": "la-cabana.html", "nav": "cabana", "cabin": "canto-de-robles" },
+  "/que-hacer": { "title": "Qué hacer en Pucón", "description": "Salto El Claro a 9 minutos, lago Villarrica, Ojos del Caburgua, volcán Villarrica, Huerquehue y termas cerca de la cabaña." },
+  "/contacto": { "title": "Contacto", "description": "Escríbenos por WhatsApp o con el formulario. Cabaña Canto de Robles, Pucón." },
+  "/condiciones": { "title": "Condiciones y cancelación", "description": "Cancelación con reembolso total hasta 24 horas antes del check-in. Condiciones de reserva y pago." }
+}

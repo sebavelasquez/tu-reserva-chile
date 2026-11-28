@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+</head>
+<body class="canto">
+{{> header}}
+<main id="main">
+  <section class="hero hero--page hero--canto" data-hero>
+    <div class="hero__media" data-hero-media>
+      <img src="/media/salto-el-claro-poster.webp" alt="" fetchpriority="high">
+      <div class="hero__shade"></div>
+    </div>
+    <div class="hero__content" data-hero-content>
+      <p class="eyebrow eyebrow--light hero-anim">Qué hacer en Pucón</p>
+      <h1 class="hero__title hero-anim">Saltos, lagos, volcán <em>y termas</em></h1>
+      <p class="hero__lead hero-anim">Desde la cabaña llegas en minutos a lo mejor de Pucón. Estos son nuestros panoramas favoritos, ordenados por distancia.</p>
+    </div>
+  </section>
+
+  <section class="section salto salto--page" aria-labelledby="salto-title">
+    <div class="container salto__grid">
+      <div class="video-frame video-frame--salto" data-reveal="scale">
+        <video autoplay muted loop playsinline preload="none" poster="/media/salto-el-claro-poster.webp" aria-label="Vista aérea del Salto El Claro">
+          <source src="/media/salto-el-claro-movil.mp4" type="video/mp4" media="(max-width: 700px)">
+          <source src="/media/salto-el-claro.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div>
+        <p class="eyebrow" data-reveal>A 9 minutos de la cabaña</p>
+        <h2 class="display" id="salto-title" data-reveal>Salto El Claro</h2>
+        <p class="lead" data-reveal>Nuestro imperdible. El agua cae cerca de 90 metros hasta una poza escondida entre bosque nativo: es de los saltos más altos y lindos de los alrededores de Pucón.</p>
+        <p class="lead" data-reveal>Se llega en auto y luego por un sendero corto. Lleva zapatillas con buen agarre: el último tramo baja rápido y puede estar húmedo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section places" aria-labelledby="places-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Más panoramas</p>
+        <h2 class="display" id="places-title" data-reveal>Para todos los días de tu estadía</h2>
+        <p class="lead" data-reveal>Tiempos aproximados en auto desde la cabaña. Sandra te puede dar más datos al llegar.</p>
+      </div>
+      <ol class="places__list">
+        <li class="place" data-reveal>
+          <span class="place__time"><strong>10</strong> min</span>
+          <div><h3>Centro de Pucón y lago Villarrica</h3><p>Playa Grande y La Poza, la costanera, cafés, restaurantes y las agencias de turismo para rafting, canopy o la subida al volcán.</p></div>
+        </li>
+        <li class="place" data-reveal>
+          <span class="place__time"><strong>20</strong> min</span>
+          <div><h3>Río Trancura</h3><p>El clásico rafting de Pucón, con tramos para principiantes y para quienes buscan más adrenalina.</p></div>
+        </li>
+        <li class="place" data-reveal>
+          <span class="place__time"><strong>25</strong> min</span>
+          <div><h3>Ojos del Caburgua</h3><p>Cascadas y pozones de agua turquesa entre el bosque, con pasarelas y miradores. Ideal para una mañana tranquila.</p></div>
+        </li>
+        <li class="place" data-reveal>
+          <span class="place__time"><strong>30</strong> min</span>
+          <div><h3>Lago Caburgua</h3><p>Playa Blanca y Playa Negra: aguas más templadas que el Villarrica y un día de playa entre cerros.</p></div>
+        </li>
+        <li class="place" data-reveal>
+          <span class="place__time"><strong>40</strong> min</span>
+          <div><h3>Volcán Villarrica</h3><p>Ascenso guiado cuando está habilitado, centro de ski en invierno y senderos en el Parque Nacional Villarrica todo el año.</p></div>
+        </li>
+        <li class="place" data-reveal>
+          <span class="place__time"><strong>45</strong> min</span>
+          <div><h3>Parque Nacional Huerquehue</h3><p>El sendero Los Lagos: araucarias, lagunas de altura y una vista inolvidable del lago Tinquilco.</p></div>
+        </li>
+        <li class="place" data-reveal>
+          <span class="place__time"><strong>45</strong> min</span>
+          <div><h3>Termas de la zona</h3><p>Los Pozones, Huife y otras termas rodeadas de bosque: perfectas para un día de lluvia o después de un trekking.</p></div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section garden-tip" aria-label="Para los días de lluvia">
+    <div class="container split">
+      <div>
+        <p class="eyebrow" data-reveal>¿Y si llueve?</p>
+        <h2 class="display" data-reveal>La mejor excusa para <em>quedarse adentro</em></h2>
+        <p class="lead" data-reveal>Prende la chimenea, abre un vino, saca los juegos de mesa o una película en el televisor con Roku. Afuera, la lluvia sobre el bosque hace el resto.</p>
+        <a class="link-arrow" href="/la-cabana" data-reveal>Ver la cabaña <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="split__media" data-reveal="scale"><img src="/media/fotos/living-comedor.webp" alt="Living-comedor con chimenea a leña" loading="lazy" data-parallax-img></div>
+    </div>
+  </section>
+</main>
+{{> footer}}
+</body>
+</html>

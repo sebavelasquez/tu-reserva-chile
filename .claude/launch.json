@@ -11,6 +11,16 @@
       "port": 3000
     },
     {
+      "name": "canto",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "process.env.PORT=process.env.PORT||'3100';require('./app/server.js')"
+      ],
+      "port": 3100,
+      "url": "http://canto-de-robles.localhost:3100"
+    },
+    {
       "name": "marketing",
       "runtimeExecutable": "python",
       "runtimeArgs": [

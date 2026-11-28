@@ -209,25 +209,42 @@
     requestTick();
   }
 
-  // ---------- Contadores ----------
+  // ---------- Contadores (data-count, data-decimals) y barras (data-bar = 0..1) ----------
   function initCounters() {
     const els = $$('[data-count]');
-    if (!els.length) return;
+    const bars = $$('[data-bar]');
+    // Decimales con coma. Separador de miles sólo con data-group (algunos contadores son años, p. ej. 1751).
+    const fmt = (el, n) => {
+      const d = Number(el.dataset.decimals) || 0;
+      let [int, dec] = n.toFixed(d).split('.');
+      if (el.dataset.group) int = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return dec ? `${int},${dec}` : int;
+    };
+    const fill = (b) => b.style.setProperty('--w', String(Math.max(0, Math.min(1, Number(b.dataset.bar) || 0))));
+    if (reduceMotion || !('IntersectionObserver' in window)) {
+      els.forEach((el) => { el.textContent = fmt(el, Number(el.dataset.count)); });
+      bars.forEach(fill);
+      return;
+    }
     const run = (el) => {
       const target = Number(el.dataset.count);
-      if (reduceMotion) { el.textContent = target; return; }
       const start = performance.now();
-      const dur = 1600;
+      const dur = el.dataset.decimals ? 2000 : 1600;
       const step = (t) => {
         const p = Math.min(1, (t - start) / dur);
         const eased = 1 - Math.pow(1 - p, 4);
-        el.textContent = Math.round(target * eased);
+        el.textContent = fmt(el, p < 1 ? target * eased : target);
         if (p < 1) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     };
-    const obs = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { run(e.target); obs.unobserve(e.target); } }), { threshold: 0.6 });
-    els.forEach((el) => obs.observe(el));
+    els.forEach((el) => { el.textContent = fmt(el, 0); });
+    const obs = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      if (e.target.hasAttribute('data-bar')) setTimeout(() => fill(e.target), 150); else run(e.target);
+      obs.unobserve(e.target);
+    }), { threshold: 0.6 });
+    [...els, ...bars].forEach((el) => obs.observe(el));
   }
 
   // ---------- Calendario de rango ----------
@@ -372,7 +389,7 @@
     }
     const g = Number(q.get('guests'));
     if (Number.isInteger(g) && g >= 1 && g <= 20) state.guests = g;
-    let maxGuests = opts.maxGuests || 8;
+    let maxGuests = opts.maxGuests || Number(form.dataset.maxGuests) || 8; // data-max-guests en el formulario
     state.guests = Math.min(state.guests, maxGuests);
 
     const datesPop = $('[data-pop="dates"]', form);

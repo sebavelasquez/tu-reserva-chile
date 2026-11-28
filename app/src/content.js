@@ -15,6 +15,7 @@ const FONTS = {
   Raleway: { family: "'Raleway'", css: 'Raleway:wght@300;400;600;700;800' },
   'Work Sans': { family: "'Work Sans'", css: 'Work+Sans:wght@300;400;600;700;800' },
   'Josefin Sans': { family: "'Josefin Sans'", css: 'Josefin+Sans:wght@300;400;600;700' },
+  Fraunces: { family: "'Fraunces'", css: 'Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;1,9..144,400' },
 };
 const FONT_NAMES = Object.keys(FONTS);
 
@@ -40,7 +41,12 @@ const DEFAULT_CONTENT = {
   quote: { text: '', author: '', image: '' },
   location: { title: 'Cómo llegar', text: '', map_query: '' },
   social: { instagram: '', facebook: '' },
-  sections: { intro: true, stays: true, promo: true, explore: true, quote: true, location: true },
+  // Opiniones reales (p. ej. de Airbnb/Booking/Google): nota, notas por categoría y reseñas copiadas por el dueño.
+  reviews: {
+    title: 'Opiniones reales de nuestros huéspedes', text: '', source: 'Airbnb', url: '',
+    rating: 0, count: 0, badge: '', categories: [], highlights: [], items: [],
+  },
+  sections: { intro: true, stays: true, promo: true, explore: true, quote: true, location: true, reviews: true },
   seo: { home_title: '', home_description: '' },
 };
 
@@ -50,6 +56,11 @@ const img = z.string().max(300).regex(/^$|^\/(uploads|media)\/[A-Za-z0-9_\-/]+\.
   .refine((v) => !v.includes('..'), 'Imagen inválida');
 const txt = (n) => z.string().trim().max(n);
 const httpsUrl = (host) => z.string().trim().max(200).regex(new RegExp(`^$|^https://(www\\.)?${host}/[A-Za-z0-9_.\\-/?=&%]*$`), `Debe ser un enlace https://${host}/…`);
+
+// Enlace a la fuente de las opiniones: sólo plataformas conocidas, siempre https.
+const reviewUrl = z.string().trim().max(300)
+  .regex(/^$|^https:\/\/(www\.)?(airbnb\.[a-z.]{2,8}|booking\.com|google\.[a-z.]{2,8}|maps\.app\.goo\.gl|tripadvisor\.[a-z.]{2,8})\/[A-Za-z0-9_.\-/?=&%]*$/, 'Enlace inválido (Airbnb, Booking, Google o Tripadvisor, con https)');
+const score = z.coerce.number().min(0).max(5).transform((n) => Math.round(n * 100) / 100);
 
 const CONTENT_SCHEMA = z.object({
   theme: z.object({ primary: hex, dark: hex, accent: hex, font_body: z.enum(FONT_NAMES), font_display: z.enum(FONT_NAMES) }),
@@ -65,7 +76,16 @@ const CONTENT_SCHEMA = z.object({
   quote: z.object({ text: txt(300), author: txt(80), image: img }),
   location: z.object({ title: txt(120), text: txt(800), map_query: txt(160) }),
   social: z.object({ instagram: httpsUrl('instagram\\.com'), facebook: httpsUrl('facebook\\.com') }),
-  sections: z.object({ intro: z.boolean(), stays: z.boolean(), promo: z.boolean(), explore: z.boolean(), quote: z.boolean(), location: z.boolean() }),
+  reviews: z.object({
+    title: txt(120), text: txt(400), source: txt(40), url: reviewUrl,
+    rating: score, count: z.coerce.number().int().min(0).max(100000), badge: txt(90),
+    categories: z.array(z.object({ label: txt(40), score })).max(8),
+    highlights: z.array(z.object({ label: txt(40), count: z.coerce.number().int().min(0).max(100000) })).max(10),
+    items: z.array(z.object({
+      name: txt(60), origin: txt(60), date: txt(40), stars: z.coerce.number().int().min(1).max(5), text: txt(1500),
+    })).max(30),
+  }),
+  sections: z.object({ intro: z.boolean(), stays: z.boolean(), promo: z.boolean(), explore: z.boolean(), quote: z.boolean(), location: z.boolean(), reviews: z.boolean() }),
   seo: z.object({ home_title: txt(90), home_description: txt(200) }),
 });
 

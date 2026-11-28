@@ -113,6 +113,18 @@ function setStatus(slug, status) {
 
 /** Primer arranque: registra Cabañas Conguillío y migra la base antigua (data/conguillio.db). */
 function bootstrap() {
+  // Modo single (un Web App de Hostinger por cliente): registra al cliente por defecto si tiene carpeta
+  // de diseño (tenants/<slug>/) y aún no existe. El nombre sale de su seed.js ("name").
+  if (config.tenantMode === 'single' && config.defaultTenant !== 'conguillio' && !getTenantBySlug(config.defaultTenant)) {
+    const dir = path.join(APP_ROOT, 'tenants', config.defaultTenant);
+    if (SLUG_RE.test(config.defaultTenant) && fs.existsSync(dir)) {
+      let name = config.defaultTenant;
+      try { name = require(path.join(dir, 'seed.js')).name || name; } catch { /* sin seed */ }
+      createTenant(config.defaultTenant, name);
+      console.log(`[plataforma] cliente ${config.defaultTenant} registrado (modo single)`);
+    }
+    return;
+  }
   if (pdb.prepare('SELECT COUNT(*) AS n FROM tenants').get().n > 0) return;
   createTenant('conguillio', 'Cabañas Conguillío');
   for (const d of ['cabanasconguillio.com', 'www.cabanasconguillio.com']) addDomain('conguillio', d, d === 'www.cabanasconguillio.com');

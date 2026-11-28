@@ -51,7 +51,12 @@ function render(req, res, view, vars = {}) {
   html = html.replace(/<!--section:(\w+)-->([\s\S]*?)<!--\/section:\1-->/g, (_, k, inner) => (site.sections[k] === false ? '' : inner));
   // HTML generado en site-render.js (cada dato ya escapado)
   html = html.replace(/{{{(\w+)}}}/g, (_, k) => site.raw[k] ?? '');
+  // Precio "desde" y noches mínimas de los alojamientos activos (para textos como "Desde $70.000 la noche").
+  const cabins = core.listCabins();
+  const priceFrom = cabins.length ? Math.min(...cabins.map((c) => Math.min(c.base_price, c.weekend_price))) : 0;
   const all = {
+    priceFrom: priceFrom ? '$' + priceFrom.toLocaleString('es-CL') : '',
+    minNights: cabins.length ? String(Math.min(...cabins.map((c) => c.min_nights || 1))) : '1',
     canonical: req.siteUrl, favicon: content.brand.logo || '/favicon.svg', ogImage: content.hero.image || content.brand.logo || '',
     ...site.vars, ...vars,
   };
@@ -66,10 +71,24 @@ function render(req, res, view, vars = {}) {
 
 /** Títulos de página: tenants/<slug>/pages.json (diseño a medida) o generados desde "Mi sitio". */
 const pagesCache = new Map();
-function pageMeta(req, route, fallbackTitle, fallbackDesc) {
-  const file = path.join(req.tenant.siteDir, 'pages.json');
+function tenantPages(tenant) {
+  const file = path.join(tenant.siteDir, 'pages.json');
   if (!pagesCache.has(file) || !config.isProd) pagesCache.set(file, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null);
-  const custom = pagesCache.get(file);
+  return pagesCache.get(file);
+}
+/**
+ * Páginas propias de un diseño a medida, declaradas en pages.json con "view":
+ * { "/la-cabana": { "title": "…", "description": "…", "view": "la-cabana.html", "nav": "cabana", "cabin": "slug" } }
+ * La vista debe existir en tenants/<slug>/views (no se aceptan rutas fuera de esa carpeta).
+ */
+const VIEW_RE = /^[a-z0-9-]{1,60}\.html$/;
+function customPages(tenant) {
+  const all = tenantPages(tenant) || {};
+  return Object.fromEntries(Object.entries(all).filter(([route, m]) => m && typeof m.view === 'string' && VIEW_RE.test(m.view)
+    && /^\/[a-z0-9-/]{1,80}$/.test(route) && !PAGES[route] && fs.existsSync(path.join(tenant.siteDir, 'views', m.view))));
+}
+function pageMeta(req, route, fallbackTitle, fallbackDesc) {
+  const custom = tenantPages(req.tenant);
   if (custom && custom[route]) return custom[route];
   const c = getContent();
   if (route === '/') return { title: c.seo.home_title || c.brand.tagline || req.tenant.name, description: c.seo.home_description || c.hero.subtitle };
@@ -225,7 +244,11 @@ function createApp() {
     const p = req.path.toLowerCase().replace(/\/+$/, '') || '/';
     for (const [from, to] of redirectsFor(req.tenant)) {
       const f = from.toLowerCase();
-      if (f.endsWith('/*') ? (p === f.slice(0, -2) || p.startsWith(f.slice(0, -1))) : p === f) return res.redirect(301, to);
+      if (f.endsWith('/*') ? (p === f.slice(0, -2) || p.startsWith(f.slice(0, -1))) : p === f) {
+        // Se conserva la consulta (?checkIn=…) para no perder las fechas elegidas.
+        const q = req.originalUrl.indexOf('?');
+        return res.redirect(301, to.includes('?') || q < 0 ? to : to + req.originalUrl.slice(q));
+      }
     }
     next();
   });
@@ -234,6 +257,17 @@ function createApp() {
   for (const [route, [view, title, description, nav]] of Object.entries(PAGES)) {
     app.get(route, (req, res) => render(req, res, view, { ...pageMeta(req, route, title, description), nav, canonical: req.siteUrl + route }));
   }
+  // Páginas propias del diseño a medida (pages.json con "view")
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const m = customPages(req.tenant)[req.path];
+    if (!m) return next();
+    const cabin = m.cabin ? core.getCabinBySlug(String(m.cabin)) : null;
+    render(req, res, m.view, {
+      title: m.title || '', description: m.description || '', nav: m.nav || '', canonical: req.siteUrl + req.path,
+      ...(cabin ? { slug: cabin.slug, ogImage: cabin.images[0] || '' } : {}),
+    });
+  });
   app.get('/cabanas/:slug', (req, res, next) => {
     const c = core.getCabinBySlug(String(req.params.slug));
     if (!c || !c.active) return next();
@@ -291,7 +325,10 @@ function createApp() {
 
   app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${req.siteUrl}/sitemap.xml\n`));
   app.get('/sitemap.xml', (req, res) => {
-    const urls = [...Object.keys(PAGES).filter((p) => !SITEMAP_SKIP.has(p)), ...core.listCabins().map((c) => `/cabanas/${c.slug}`)];
+    const redirected = redirectsFor(req.tenant).map(([from]) => from.toLowerCase());
+    const isRedirected = (u) => redirected.some((f) => (f.endsWith('/*') ? u === f.slice(0, -2) || u.startsWith(f.slice(0, -1)) : u === f));
+    const urls = [...Object.keys(PAGES).filter((p) => !SITEMAP_SKIP.has(p)), ...Object.keys(customPages(req.tenant)), ...core.listCabins().map((c) => `/cabanas/${c.slug}`)]
+      .filter((u) => !isRedirected(u));
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(req.siteUrl + u)}</loc></url>`).join('')}</urlset>`);
   });
 

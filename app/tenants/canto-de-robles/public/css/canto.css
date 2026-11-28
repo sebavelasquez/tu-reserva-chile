@@ -1,0 +1,228 @@
+/* =========================================================
+   Canto de Robles — identidad visual
+   Bosque (verde casi negro, como la cabaña), madera de roble y papel crema.
+   Fraunces (títulos, con cursivas) + Work Sans (texto). Colores base en /theme.css
+   (--navy = bosque, --blue = madera, --teal = musgo), editables en Panel → Mi sitio.
+   ========================================================= */
+:root {
+  --paper: #f6f1e7;
+  --paper-2: #ede3d1;
+  --cream: #ecdcbb;
+  --gold: #d9a441;
+  --line: #dcd2bf;
+  --mist: #e7dfd0;
+  --cloud: #efe8db;
+  --graphite: #5d5a50;
+  --text: #2b2b24;
+  --r-img: 28px;
+  --shadow-pop: 0 18px 50px -12px rgba(20, 30, 20, .32);
+}
+
+body { background: var(--paper); }
+::selection { background: var(--cream); color: var(--navy); }
+
+/* ---------- Tipografía ---------- */
+h1, h2, h3, .display, .hero__title, .cabin-title, .cta-band__title, .numbers__title, .rv-score__num, .footer-mark, .place__time strong {
+  font-family: var(--font-wide);
+  font-optical-sizing: auto;
+}
+.display, .hero__title, .cabin-title, .cta-band__title { font-weight: 300; letter-spacing: -0.015em; }
+.display em, .hero__title em, .cabin-title em, .cta-band__title em, .numbers__title em {
+  font-style: italic; font-weight: 400; color: var(--blue);
+}
+.hero__title em, .cta-band__title em, .numbers__title em { color: var(--cream); }
+.eyebrow { font-family: var(--font); font-weight: 700; letter-spacing: .18em; color: var(--teal); }
+.eyebrow--light { color: var(--cream); }
+.lead { color: var(--graphite); }
+.h3 { font-family: var(--font-wide); font-weight: 400; font-size: 26px; }
+.prose h2 { font-family: var(--font-wide); font-weight: 400; }
+.link-arrow { color: var(--blue); }
+
+/* ---------- Botones ---------- */
+.btn--primary:hover { box-shadow: 0 10px 24px -10px rgba(138, 90, 43, .75); }
+.btn--light { color: var(--navy); }
+.btn--light:hover { background: var(--cream); }
+
+/* ---------- Header ---------- */
+.brand--canto { gap: 12px; }
+.brand__leaf { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.brand__leaf .brand__notes { stroke: var(--cream); }
+.brand--canto .brand__text { display: flex; flex-direction: column; }
+.brand--canto .brand__text strong { font-family: var(--font-wide); font-size: 21px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.brand--canto .brand__text small { font-size: 10.5px; letter-spacing: .32em; text-transform: uppercase; opacity: .8; margin-top: 3px; }
+.site-header.is-solid .site-header__inner { background: rgba(246, 241, 231, .93); box-shadow: 0 8px 30px -14px rgba(20, 30, 20, .35); }
+.site-header.is-solid .brand__leaf .brand__notes { stroke: var(--blue); }
+.site-header.is-solid .main-nav a:hover { background: var(--paper-2); }
+.mobile-menu { background: var(--navy); }
+.mobile-menu nav a { font-family: var(--font-wide); }
+.mobile-menu__wa { color: var(--cream); }
+
+/* ---------- Hero ---------- */
+.hero { background: var(--navy); }
+.hero--canto .hero__shade { background: linear-gradient(180deg, rgba(12, 20, 13, .5) 0%, rgba(12, 20, 13, .08) 32%, rgba(12, 20, 13, .28) 58%, rgba(12, 20, 13, .78) 100%); }
+.hero--canto .hero__title { font-size: clamp(40px, 6.6vw, 88px); line-height: 1.02; }
+.rating-chip {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 22px; padding: 7px 16px 7px 12px;
+  border-radius: var(--r-pill); background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .35);
+  backdrop-filter: blur(8px); color: #fff; font-size: 14.5px; transition: background .25s;
+}
+.rating-chip:hover { background: rgba(255, 255, 255, .24); color: #fff; }
+.rating-chip__star { color: var(--gold); font-size: 17px; line-height: 1; }
+.rating-chip strong { font-size: 16px; }
+.hero__caption {
+  position: absolute; right: 96px; bottom: 26px; margin: 0; font-size: 13px; color: rgba(255, 255, 255, .78);
+}
+.hero__caption::before { content: ''; display: inline-block; vertical-align: middle; width: 28px; height: 1px; margin-right: 10px; background: currentColor; }
+.hero--home .hero__content { padding-bottom: clamp(56px, 10vh, 104px); }
+
+/* ---------- Intro ---------- */
+.frame--badge { border-color: var(--paper); }
+.chip { background: transparent; border-color: var(--line); }
+.chip svg { stroke: var(--blue); }
+
+/* ---------- Números ---------- */
+.numbers { margin: 12px; border-radius: var(--r-img); background: var(--navy); color: var(--cream); padding: clamp(64px, 9vw, 120px) 0; position: relative; overflow: hidden; isolation: isolate; }
+.numbers::before {
+  content: ''; position: absolute; inset: auto -10% -45% auto; width: 60%; aspect-ratio: 1; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, rgba(138, 90, 43, .38), transparent 65%);
+}
+.numbers__head { max-width: 760px; margin-bottom: clamp(40px, 6vw, 72px); }
+.numbers__title { color: #fff; font-weight: 300; font-size: clamp(30px, 4.2vw, 54px); letter-spacing: -0.015em; }
+.numbers__grid { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(236, 220, 187, .22); }
+.num { padding: 36px 28px 36px 0; border-bottom: 1px solid rgba(236, 220, 187, .22); }
+.num:not(:nth-child(3n + 1)) { padding-left: 28px; border-left: 1px solid rgba(236, 220, 187, .22); }
+.num strong { display: flex; align-items: flex-start; gap: 4px; font-family: var(--font-wide); font-weight: 300; font-size: clamp(54px, 7vw, 96px); line-height: 1; color: #fff; letter-spacing: -0.03em; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+.num sup { font-size: .36em; color: var(--gold); top: 0; margin-top: .25em; letter-spacing: 0; }
+.num > span { color: rgba(236, 220, 187, .82); font-size: 15.5px; line-height: 1.5; display: block; max-width: 260px; }
+
+/* ---------- La cabaña (inicio) ---------- */
+.cabin-teaser__head { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: end; margin-bottom: 40px; }
+.price-line { margin: 0; color: var(--graphite); }
+.price-line strong { font-family: var(--font-wide); font-size: 30px; font-weight: 400; color: var(--navy); }
+.bento { display: grid; grid-template-columns: 1.6fr 1fr 1fr; grid-template-rows: repeat(2, minmax(200px, 22vw)); gap: 14px; margin-bottom: 36px; }
+.bento__item { position: relative; border-radius: var(--r-card); overflow: hidden; background: var(--mist); color: #fff; display: block; }
+.bento__item--big { grid-row: span 2; }
+.bento__item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale 1s var(--ease); }
+.bento__item--big img { inset: -8% 0; height: 116%; }
+.bento__item:hover img { scale: 1.05; }
+.bento__item span {
+  position: absolute; left: 14px; bottom: 14px; padding: 6px 14px; border-radius: var(--r-pill);
+  background: rgba(246, 241, 231, .92); color: var(--navy); font-size: 14px; font-weight: 600;
+}
+.bento__item:hover { color: #fff; }
+
+/* ---------- Salto El Claro ---------- */
+.salto { padding: var(--section) 0; background: var(--paper-2); }
+.salto--page { background: transparent; }
+.salto__grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: center; }
+.salto__media { margin: 0; position: relative; border-radius: 50% 50% var(--r-img) var(--r-img); overflow: hidden; aspect-ratio: 4 / 5; background: var(--navy); }
+.salto__media img { position: absolute; inset: -10% 0; width: 100%; height: 120%; object-fit: cover; }
+.salto__media figcaption {
+  position: absolute; right: 20px; bottom: 20px; width: 92px; height: 92px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--blue); color: #fff; font-family: var(--font-wide); font-size: 24px;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .5);
+}
+.video-frame--salto { border-radius: var(--r-img); overflow: hidden; aspect-ratio: 1; background: var(--navy); }
+.video-frame--salto video { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Opiniones ---------- */
+.reviews { background: var(--paper); }
+.rv-score { background: var(--navy); color: var(--cream); }
+.rv-score .eyebrow { color: var(--cream); }
+.rv-score__num { color: #fff; font-weight: 300; }
+.rv-score__meta { color: #fff; }
+.rv-score__badge { color: rgba(236, 220, 187, .8); }
+.stars svg { fill: var(--gold); }
+.rv-cat__label, .rv-hl__label { color: var(--navy); }
+.rv-cat__score { font-family: var(--font-wide); }
+.rv-bar { background: var(--paper-2); }
+.rv-bar i { background: linear-gradient(90deg, var(--teal), var(--blue)); }
+.rv-hl__title { font-weight: 400; }
+.rv-card { background: #fffdf8; border-color: var(--line); }
+.rv-card blockquote p { font-size: 16.5px; }
+.reviews--compact { padding-top: 0; }
+.reviews--compact .reviews__grid { align-items: start; }
+
+/* ---------- Galería de la parcela (marquee de fotos) ---------- */
+.garden { padding: var(--section) 0 calc(var(--section) * .6); overflow: hidden; }
+.garden__head { margin-bottom: 36px; }
+.photo-marquee { overflow: hidden; }
+.photo-marquee__track { display: flex; gap: 14px; width: max-content; will-change: transform; }
+.photo-marquee__track img { height: clamp(200px, 26vw, 340px); width: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-card); flex: none; }
+
+/* ---------- Ubicación ---------- */
+.facts { border-color: var(--line); background: #fffdf8; }
+.facts li + li { border-color: var(--line); }
+.map-frame { border-color: var(--line); }
+
+/* ---------- CTA y pie ---------- */
+.cta-band--canto { background: var(--navy); }
+.cta-band--canto::before { background: radial-gradient(circle, rgba(138, 90, 43, .45), transparent 65%); }
+.site-footer { background: var(--paper-2); }
+.footer-mark { font-size: 30px; color: var(--navy); margin: 0 0 10px; }
+.footer-title { font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--teal); }
+.footer-links a { color: var(--navy); }
+.footer-links a:hover { color: var(--blue); }
+.socials a { background: transparent; border-color: var(--line); }
+
+/* ---------- La Cabaña (detalle) ---------- */
+.cabin-title em { color: var(--blue); }
+.rating-inline { font-weight: 700; color: var(--navy); margin-right: 8px; }
+.rating-inline:hover { color: var(--blue); }
+.cabin-facts, .field-group { border-color: var(--line); background: #fffdf8; }
+.cabin-facts div + div { border-color: var(--line); }
+.amenities svg { stroke: var(--teal); }
+.muted-note { font-size: 14.5px; color: var(--graphite); }
+.book-card { background: #fffdf8; border-color: var(--line); }
+.host-card { display: grid; grid-template-columns: 160px 1fr; gap: 28px; align-items: center; padding: 24px; margin: 40px 0; border-radius: var(--r-img); background: var(--paper-2); }
+.host-card img { width: 160px; height: 160px; object-fit: cover; border-radius: 50%; }
+.host-card .eyebrow { margin-bottom: 6px; }
+.host-card .h3 { margin-bottom: 10px; }
+.host-card p { margin-bottom: .6em; }
+.rules { list-style: none; padding: 0; margin: 0 0 32px; border-top: 1px solid var(--line); }
+.rules li { display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.rules strong { color: var(--navy); }
+
+/* ---------- Qué hacer ---------- */
+.places__list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.place { display: grid; grid-template-columns: 112px 1fr; gap: 22px; padding: 26px; border-radius: var(--r-card); background: #fffdf8; border: 1px solid var(--line); transition: transform .4s var(--ease), box-shadow .4s; }
+.place:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -24px rgba(20, 30, 20, .45); }
+.place__time { color: var(--graphite); font-size: 14px; }
+.place__time strong { display: block; font-size: 52px; font-weight: 300; line-height: 1; color: var(--blue); }
+.place h3 { font-size: 22px; font-weight: 400; margin-bottom: 8px; }
+.place p { margin: 0; color: var(--graphite); }
+.garden-tip { background: var(--paper-2); }
+
+/* ---------- Condiciones ---------- */
+.policy { padding-left: 22px; }
+.policy li { margin-bottom: 12px; font-size: 17px; }
+.panel { background: #fffdf8; border-color: var(--line); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+  .numbers__grid { grid-template-columns: repeat(2, 1fr); }
+  .num:not(:nth-child(3n + 1)) { padding-left: 0; border-left: 0; }
+  .num:nth-child(even) { padding-left: 28px; border-left: 1px solid rgba(236, 220, 187, .22); }
+}
+@media (max-width: 860px) {
+  .cabin-teaser__head, .salto__grid { grid-template-columns: 1fr; }
+  .cabin-teaser__head { gap: 0; }
+  .bento { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(240px, 56vw) repeat(2, minmax(150px, 34vw)); }
+  .bento__item--big { grid-column: span 2; grid-row: auto; }
+  .places__list { grid-template-columns: 1fr; }
+  .salto__media { max-width: 520px; }
+}
+@media (max-width: 640px) {
+  .hero__caption { display: none; }
+  .rating-chip span:last-child { display: none; }
+  .numbers { margin: 8px; }
+  .numbers__grid { grid-template-columns: 1fr 1fr; }
+  .num { padding: 24px 14px 24px 0; }
+  .num:nth-child(even) { padding-left: 14px; }
+  .num > span { font-size: 14px; }
+  .host-card { grid-template-columns: 1fr; text-align: center; }
+  .host-card img { margin: 0 auto; width: 120px; height: 120px; }
+  .rules li { grid-template-columns: 1fr; gap: 2px; }
+  .place { grid-template-columns: 1fr; gap: 10px; }
+  .brand--canto .brand__text strong { font-size: 18px; }
+}

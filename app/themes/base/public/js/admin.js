@@ -530,10 +530,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const color = (name, label, value) => `<div class="field"><label>${esc(label)}</label><div class="color-row"><input type="color" name="${name}" value="${esc(value)}"><code>${esc(value)}</code></div></div>`;
     const font = (name, label, value) => `<div class="field"><label>${esc(label)}</label><select name="${name}">${fonts.map((f) => `<option ${f === value ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>`;
     const sec = (k, label) => `<label class="chk"><input type="checkbox" name="sec_${k}" ${c.sections[k] ? 'checked' : ''}> ${esc(label)}</label>`;
-    const custom = tenant.slug === 'conguillio';
+    const custom = !!tenant.custom;
+    const rv = c.reviews;
+    const num = (name, label, value, step, max) => `<div class="field"><label>${esc(label)}</label><input type="number" name="${name}" value="${esc(value)}" min="0" max="${max}" step="${step}"></div>`;
     panel.innerHTML = `<div class="ph"><div><h1>Mi sitio</h1><p>Textos, fotos, colores y secciones de ${esc(tenant.name)}. Los cambios se ven al recargar la web.</p></div>
       <div class="ph__actions"><a class="btn btn--outline" href="/" target="_blank" rel="noopener">Ver sitio</a></div></div>
-      ${custom ? '<div class="alert alert--info">Este sitio tiene un <strong>diseño a medida</strong>: aquí se aplican el logo, colores, tipografías, redes y el nombre del anfitrión. Los demás textos están en su diseño personalizado.</div>' : ''}
+      ${custom ? '<div class="alert alert--info">Este sitio tiene un <strong>diseño a medida</strong>: aquí se aplican el logo, colores, tipografías, redes, el nombre del anfitrión y las <strong>opiniones</strong>. Los demás textos están en su diseño personalizado.</div>' : ''}
       <form data-site>
         <div class="card"><h2>Marca y colores</h2><div class="grid3">
           ${t('brand.tagline', 'Frase de la marca', c.brand.tagline, 120)}
@@ -571,8 +573,18 @@ document.addEventListener('DOMContentLoaded', () => {
           ${t('location.text', 'Cómo llegar', c.location.text, 800, 3)}
           ${t('social.instagram', 'Instagram (https://www.instagram.com/…)', c.social.instagram, 200)}${t('social.facebook', 'Facebook (https://www.facebook.com/…)', c.social.facebook, 200)}
         </div><p class="muted">Teléfono, WhatsApp, email y dirección se editan en Ajustes.</p></div>
+        <div class="card"><h2>Opiniones reales</h2>
+          <p class="muted">Copia aquí la nota y las reseñas de tu anuncio (Airbnb, Booking, Google). Se muestran con números animados. Actualízalas cuando lleguen reseñas nuevas.</p>
+          <div class="grid3">
+            ${t('reviews.title', 'Título', rv.title, 120)}${t('reviews.source', 'Fuente (ej: Airbnb)', rv.source, 40)}${t('reviews.url', 'Enlace al anuncio (https://…)', rv.url, 300)}
+            ${num('reviews.rating', 'Nota general (0 a 5, ej: 4.98)', rv.rating, '0.01', 5)}${num('reviews.count', 'N° de reseñas', rv.count, '1', 100000)}${t('reviews.badge', 'Distinción (ej: Superanfitriona)', rv.badge, 90)}
+            ${t('reviews.text', 'Texto breve (opcional)', rv.text, 400, 2)}
+            ${t('reviews.categories', 'Notas por categoría (una por línea: "Limpieza: 5.0")', rv.categories.map((x) => `${x.label}: ${x.score}`).join('\n'), 600, 6)}
+            ${t('reviews.highlights', 'Lo más mencionado (una por línea: "Hospitalidad: 41")', rv.highlights.map((x) => `${x.label}: ${x.count}`).join('\n'), 600, 6)}
+          </div>
+          <h3 class="h3">Reseñas</h3><div data-reviews></div><button type="button" class="btn btn--outline btn--sm" data-add-review>Agregar reseña</button></div>
         <div class="card"><h2>Secciones visibles en el inicio</h2><div class="cab-checks">
-          ${sec('intro', 'Bienvenida')}${sec('stays', 'Alojamientos')}${sec('promo', 'Promoción')}${sec('explore', 'Qué hacer')}${sec('quote', 'Cita')}${sec('location', 'Ubicación')}
+          ${sec('intro', 'Bienvenida')}${sec('stays', 'Alojamientos')}${sec('promo', 'Promoción')}${sec('explore', 'Qué hacer')}${sec('quote', 'Cita')}${sec('location', 'Ubicación')}${sec('reviews', 'Opiniones')}
         </div></div>
         <div class="card"><h2>Buscadores (SEO)</h2><div class="grid2">
           ${t('seo.home_title', 'Título del inicio en Google', c.seo.home_title, 90)}${t('seo.home_description', 'Descripción en Google', c.seo.home_description, 200, 2)}
@@ -598,6 +610,31 @@ document.addEventListener('DOMContentLoaded', () => {
     itemsBox.addEventListener('click', (e) => { const b = e.target.closest('[data-rm-item]'); if (b) { items = readItems(); items.splice(Number(b.dataset.rmItem), 1); drawItems(); } });
     $('[data-add-item]').addEventListener('click', () => { items = readItems(); if (items.length >= 12) return toast('Máximo 12 lugares', true); items.push({ title: '', tag: '', text: '', image: '' }); drawItems(); });
     drawItems();
+
+    // Reseñas copiadas por el dueño (nombre, origen, fecha, estrellas, texto)
+    let reviews = rv.items.map((x) => ({ ...x }));
+    const revBox = $('[data-reviews]');
+    const drawReviews = () => {
+      revBox.innerHTML = reviews.map((r, i) => `<div class="item-card review-card" data-i="${i}"><div class="grid3">
+        <div class="field"><label>Nombre</label><input data-k="name" value="${esc(r.name)}" maxlength="60"></div>
+        <div class="field"><label>De dónde es (opcional)</label><input data-k="origin" value="${esc(r.origin)}" maxlength="60"></div>
+        <div class="field"><label>Fecha (ej: octubre 2026)</label><input data-k="date" value="${esc(r.date)}" maxlength="40"></div>
+        <div class="field"><label>Estrellas</label><select data-k="stars">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}" ${n === r.stars ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="field full"><label>Reseña</label><textarea data-k="text" rows="3" maxlength="1500">${esc(r.text)}</textarea></div></div>
+        <button type="button" class="btn btn--danger btn--sm" data-rm-review="${i}">Quitar reseña</button></div>`).join('') || '<p class="muted">Sin reseñas. Si no agregas ninguna, se muestran sólo las notas.</p>';
+    };
+    const readReviews = () => $$('.review-card', revBox).map((card) => ({
+      name: $('[data-k="name"]', card).value, origin: $('[data-k="origin"]', card).value, date: $('[data-k="date"]', card).value,
+      stars: Number($('[data-k="stars"]', card).value), text: $('[data-k="text"]', card).value,
+    }));
+    revBox.addEventListener('click', (e) => { const b = e.target.closest('[data-rm-review]'); if (b) { reviews = readReviews(); reviews.splice(Number(b.dataset.rmReview), 1); drawReviews(); } });
+    $('[data-add-review]').addEventListener('click', () => { reviews = readReviews(); if (reviews.length >= 30) return toast('Máximo 30 reseñas', true); reviews.push({ name: '', origin: '', date: '', stars: 5, text: '' }); drawReviews(); });
+    drawReviews();
+    // "Etiqueta: número" por línea → [{ label, n }]
+    const pairs = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+      const m = /^(.*?)[:=]\s*([\d.,]+)\s*$/.exec(l);
+      return m ? { label: m[1].trim(), n: Number(m[2].replace(',', '.')) } : null;
+    }).filter((x) => x && x.label && Number.isFinite(x.n));
     bindImageFields(form);
     $$('input[type="color"]', form).forEach((i) => i.addEventListener('input', () => { i.nextElementSibling.textContent = i.value; }));
     form.addEventListener('submit', async (e) => {
@@ -615,7 +652,14 @@ document.addEventListener('DOMContentLoaded', () => {
         quote: { text: g('quote.text'), author: g('quote.author'), image: g('quote.image') },
         location: { title: g('location.title'), text: g('location.text'), map_query: g('location.map_query') },
         social: { instagram: g('social.instagram'), facebook: g('social.facebook') },
-        sections: Object.fromEntries(['intro', 'stays', 'promo', 'explore', 'quote', 'location'].map((k) => [k, f[`sec_${k}`].checked])),
+        reviews: {
+          title: g('reviews.title'), text: g('reviews.text'), source: g('reviews.source'), url: g('reviews.url'),
+          rating: Number(g('reviews.rating') || 0), count: Number(g('reviews.count') || 0), badge: g('reviews.badge'),
+          categories: pairs(g('reviews.categories')).slice(0, 8).map((x) => ({ label: x.label, score: x.n })),
+          highlights: pairs(g('reviews.highlights')).slice(0, 10).map((x) => ({ label: x.label, count: Math.round(x.n) })),
+          items: readReviews().filter((r) => r.text.trim()),
+        },
+        sections: Object.fromEntries(['intro', 'stays', 'promo', 'explore', 'quote', 'location', 'reviews'].map((k) => [k, f[`sec_${k}`].checked])),
         seo: { home_title: g('seo.home_title'), home_description: g('seo.home_description') },
       };
       const btn = $('button[type="submit"]', form);

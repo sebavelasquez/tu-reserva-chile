@@ -335,7 +335,12 @@ router.delete('/cabins/:id', (req, res) => {
 });
 
 // ---------- Mi sitio (contenido y tema) ----------
-router.get('/content', (req, res) => res.json({ content: getContent(), fonts: FONT_NAMES, tenant: { name: currentTenant().name, slug: currentTenant().slug } }));
+router.get('/content', (req, res) => {
+  const t = currentTenant();
+  // custom: el cliente tiene diseño a medida (tenants/<slug>/views); sólo algunos campos de "Mi sitio" se ven.
+  const custom = require('node:fs').existsSync(require('node:path').join(t.siteDir, 'views'));
+  res.json({ content: getContent(), fonts: FONT_NAMES, tenant: { name: t.name, slug: t.slug, custom } });
+});
 router.put('/content', (req, res) => {
   const r = saveContent(req.body);
   if (r.error) return res.status(400).json({ error: r.error });

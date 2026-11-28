@@ -1,0 +1,36 @@
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<header class="site-header" data-nav="{{nav}}">
+  <div class="site-header__inner">
+    <a class="brand brand--canto" href="/" aria-label="Canto de Robles, inicio">
+      <svg class="brand__leaf" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 35V15"/>
+        <path d="M20 15c-1.5-3-5-4.5-7.5-3.5 0 3 2.5 5.5 6 6M20 15c1.5-3 5-4.5 7.5-3.5 0 3-2.5 5.5-6 6"/>
+        <path d="M20 24c-2-2.5-6-3.5-8.5-2 .5 3 3.5 5 7.5 4.5M20 24c2-2.5 6-3.5 8.5-2-.5 3-3.5 5-7.5 4.5"/>
+        <path d="M14 7.5c1.6-1.4 3.6-1.4 5 0M23 5.5c1.6-1.4 3.6-1.4 5 0" class="brand__notes"/>
+      </svg>
+      <span class="brand__text"><strong>Canto de Robles</strong><small>Pucón</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Principal">
+      <a href="/" data-key="inicio">Inicio</a>
+      <a href="/la-cabana" data-key="cabana">La Cabaña</a>
+      <a href="/que-hacer" data-key="que-hacer">Qué hacer en Pucón</a>
+      <a href="/contacto" data-key="contacto">Contacto</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn--ghost-light btn--sm header-cta" href="/reservar">Reservar</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Abrir menú">
+        <span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+<div class="mobile-menu" id="mobile-menu" hidden>
+  <nav aria-label="Menú móvil">
+    <a href="/">Inicio</a>
+    <a href="/la-cabana">La Cabaña</a>
+    <a href="/que-hacer">Qué hacer en Pucón</a>
+    <a href="/contacto">Contacto</a>
+  </nav>
+  <a class="btn btn--primary btn--lg" href="/reservar">Reservar ahora</a>
+  <a class="mobile-menu__wa" href="{{waUrl}}" target="_blank" rel="noopener">Escríbenos por WhatsApp →</a>
+</div>

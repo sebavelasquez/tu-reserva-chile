@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+<script src="/js/contacto.js" defer></script>
+</head>
+<body class="canto">
+{{> header}}
+<main id="main">
+  <section class="hero hero--page hero--canto" data-hero>
+    <div class="hero__media" data-hero-media>
+      <img src="/media/fotos/jardin-cerros.webp" alt="" fetchpriority="high">
+      <div class="hero__shade"></div>
+    </div>
+    <div class="hero__content" data-hero-content>
+      <p class="eyebrow eyebrow--light hero-anim">Contacto</p>
+      <h1 class="hero__title hero-anim">Conversemos <em>sobre tu viaje</em></h1>
+      <p class="hero__lead hero-anim">¿Dudas sobre fechas, cómo llegar o qué llevar? Escríbenos y te respondemos rápido.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container location__grid">
+      <div>
+        <p class="eyebrow" data-reveal>Canto de Robles · Pucón</p>
+        <h2 class="display" data-reveal>Hablemos por <em>WhatsApp</em></h2>
+        <p class="lead" data-reveal>Es la forma más rápida de contactarnos. También puedes dejarnos un mensaje en el formulario.</p>
+        <ul class="facts facts--stack" data-reveal>{{{contactFacts}}}</ul>
+        {{{mapFrame}}}
+        <a class="link-arrow" href="https://maps.app.goo.gl/wQa8Qht6ybW3WAdg7" target="_blank" rel="noopener" data-reveal>Abrir la ubicación en Google Maps <span aria-hidden="true">→</span></a>
+      </div>
+      <form class="panel" data-contact novalidate data-reveal>
+        <h2 class="panel__title">Envíanos un mensaje</h2>
+        <p class="panel__sub">Te responderemos lo antes posible.</p>
+        <div class="form-grid">
+          <div class="field full"><label for="c-name">Nombre</label><input id="c-name" name="name" required maxlength="100" autocomplete="name"></div>
+          <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required maxlength="150" autocomplete="email"></div>
+          <div class="field"><label for="c-phone">Teléfono <small>(opcional)</small></label><input id="c-phone" name="phone" type="tel" maxlength="25" autocomplete="tel"></div>
+          <div class="field full"><label for="c-msg">Mensaje</label><textarea id="c-msg" name="message" required maxlength="3000" placeholder="Fechas que te interesan, preguntas…"></textarea></div>
+          <div class="hp" aria-hidden="true"><label for="c-web">No completar</label><input id="c-web" name="website" tabindex="-1" autocomplete="off"></div>
+        </div>
+        <div data-status aria-live="polite"></div>
+        <button class="btn btn--primary btn--lg btn--block" type="submit">Enviar mensaje</button>
+      </form>
+    </div>
+  </section>
+</main>
+{{> footer}}
+</body>
+</html>

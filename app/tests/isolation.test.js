@@ -190,6 +190,31 @@ test('Mi sitio: secciones desactivadas no se muestran', async () => {
   assert.ok(home.text.includes('id="stays-title"'));
 });
 
+test('Mi sitio: opiniones reales con nota, categorías y reseñas (escapadas)', async () => {
+  const s = await loginDemo();
+  const put = (reviews) => req('hostaldemo.cl', 'PUT', '/api/admin/content', { body: { reviews }, cookie: s.cookie, csrf: s.csrf });
+  // sin nota ni reseñas, la sección no aparece
+  assert.ok(!(await req('hostaldemo.cl', 'GET', '/')).text.includes('id="opiniones"'));
+  assert.equal((await put({ rating: 7 })).status, 400);
+  assert.equal((await put({ url: 'https://evil.example/airbnb' })).status, 400);
+  assert.equal((await put({ items: [{ name: 'X', origin: '', date: '', stars: 9, text: 'hola' }] })).status, 400);
+  const ok = await put({
+    rating: 4.98, count: 44, source: 'Airbnb', url: 'https://www.airbnb.cl/rooms/123',
+    categories: [{ label: 'Limpieza', score: 5 }], highlights: [{ label: 'Hospitalidad', count: 41 }],
+    items: [{ name: 'Ana', origin: 'Santiago', date: 'octubre 2026', stars: 5, text: '<script>alert(1)</script>Linda cabaña' }],
+  });
+  assert.equal(ok.status, 200);
+  const home = (await req('hostaldemo.cl', 'GET', '/')).text;
+  assert.ok(home.includes('id="opiniones"'));
+  assert.ok(home.includes('data-count="4.98" data-decimals="2">4,98<'));
+  assert.ok(home.includes('Hospitalidad') && home.includes('data-bar="1.000"'));
+  assert.ok(home.includes('&lt;script&gt;alert(1)&lt;/script&gt;Linda cabaña'));
+  assert.ok(!home.includes('<script>alert(1)'));
+  assert.ok(home.includes('https://www.airbnb.cl/rooms/123'));
+  // las opiniones de un cliente no aparecen en otro
+  assert.ok(!(await req('cabanasconguillio.com', 'GET', '/')).text.includes('Linda cabaña'));
+});
+
 // ---------- F3: credenciales de pago por cliente ----------
 test('credenciales: se guardan cifradas, nunca se devuelven y no sirven en otro cliente', async () => {
   const s = await loginDemo();

@@ -106,7 +106,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .toast.is-error { background: var(--danger); }
 
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: minmax(0, 1fr); } /* minmax: la barra de pestañas no ensancha la página */
   .side { position: static; height: auto; flex-direction: column; }
   .side__nav { grid-auto-flow: column; overflow-x: auto; grid-auto-columns: max-content; }
   .side__foot { flex-direction: row; display: flex; align-items: center; justify-content: space-between; }

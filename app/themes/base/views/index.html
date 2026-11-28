@@ -92,6 +92,32 @@
   </section>
   <!--/section:explore-->
 
+  <!--section:reviews-->
+  <section class="section reviews" id="opiniones" aria-labelledby="reviews-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Opiniones reales</p>
+        <h2 class="display" id="reviews-title" data-reveal>{{reviewsTitle}}</h2>
+        <p class="lead" data-reveal>{{reviewsText}}</p>
+      </div>
+      <div class="reviews__grid">
+        <div class="rv-score" data-reveal>
+          <p class="rv-score__num">{{{reviewsScore}}}</p>
+          {{{reviewsStars}}}
+          <p class="rv-score__meta">{{{reviewsCount}}} reseñas en {{reviewsSource}}</p>
+          <p class="rv-score__badge">{{reviewsBadge}}</p>
+        </div>
+        <ul class="rv-cats">{{{reviewsCategories}}}</ul>
+      </div>
+      <div class="rv-hl"><ul class="rv-hl__list">{{{reviewsHighlights}}}</ul></div>
+      <!--section:reviewItems-->
+      <div class="rv-cards">{{{reviewsItems}}}</div>
+      <!--/section:reviewItems-->
+      <div data-reveal>{{{reviewsLink}}}</div>
+    </div>
+  </section>
+  <!--/section:reviews-->
+
   <!--section:quote-->
   <section class="quote-band" aria-label="Cita">
     <figure class="quote-band__media" data-parallax="0.25">{{{quoteImage}}}</figure>

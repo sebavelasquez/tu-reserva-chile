@@ -38,9 +38,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   g.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) lightbox(imgs, Number(b.dataset.i), cabin.name); });
 
   $('[data-facts]').innerHTML = [
-    ['Capacidad', `Hasta ${cabin.capacity} personas`], ['Tamaño', cabin.size_m2 ? `${cabin.size_m2} m²` : '—'],
+    ['Capacidad', `Hasta ${cabin.capacity} personas`], ['Tamaño', cabin.size_m2 ? `${cabin.size_m2} m²` : ''],
     ['Habitaciones', String(cabin.bedrooms)], ['Camas', cabin.beds],
-  ].map(([k, v]) => `<div><span>${k}</span><strong>${esc(v)}</strong></div>`).join('');
+  ].filter(([, v]) => v).map(([k, v]) => `<div><span>${k}</span><strong>${esc(v)}</strong></div>`).join('');
   $('[data-amenities]').innerHTML = cabin.amenities.map((a) => `<li>${ICON.check}<span>${esc(a)}</span></li>`).join('');
 
   // Reserva
@@ -100,7 +100,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch { /* calendario sin ocupación */ }
   refreshQuote();
 
-  try {
+  if ($('[data-others]')) try {
     const all = await api('/api/cabins');
     const others = all.filter((c) => c.slug !== cabin.slug).sort(() => Math.random() - 0.5).slice(0, 3);
     $('[data-others]').innerHTML = others.map((c) => cabinCard(c)).join('');

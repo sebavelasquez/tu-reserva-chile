@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+</head>
+<body class="canto">
+{{> header}}
+<main id="main" class="booking-page">
+  <div class="container">
+    <article class="panel prose">
+      <h1 class="display">Condiciones de reserva</h1>
+
+      <h2>Cancelación</h2>
+      <ol class="policy">
+        <li><strong>Hasta 24 horas antes del check-in</strong> (antes de las {{checkIn}} del día anterior a tu llegada): reembolso total, recuperas el 100 % de lo que pagaste.</li>
+        <li><strong>Con menos de 24 horas</strong> de anticipación: reembolso de todas las noches, excepto la primera.</li>
+        <li><strong>Después de la hora de check-in</strong> del día de llegada: la reserva no es reembolsable.</li>
+      </ol>
+      <p>Ejemplo: si llegas el 10 de octubre, puedes cancelar con reembolso total hasta el 9 de octubre a las {{checkIn}}. Entre esa hora y las {{checkIn}} del 10 de octubre se reembolsan todas las noches menos la primera. Después, no hay reembolso.</p>
+      <p>Para cancelar o cambiar fechas, escríbenos por WhatsApp indicando tu código de reserva. Los reembolsos se hacen por el mismo medio de pago.</p>
+
+      <h2>Reserva y pago</h2>
+      <ul>
+        <li>La reserva queda confirmada al recibir el pago total. Te llegará un email con el código de reserva.</li>
+        <li>Con transferencia bancaria, las fechas quedan apartadas por el plazo indicado al reservar. Si el pago no llega a tiempo, las fechas se liberan.</li>
+        <li>Con pago online, las fechas quedan retenidas unos minutos mientras completas el pago.</li>
+        <li>Los precios están en pesos chilenos (CLP) e incluyen la estadía completa para 2 personas.</li>
+      </ul>
+
+      <h2>Estadía</h2>
+      <ul>
+        <li>Estadía mínima de {{minNights}} noches.</li>
+        <li>Máximo 2 huéspedes.</li>
+        <li>Check-in desde las {{checkIn}} y check-out hasta las {{checkOut}}.</li>
+        <li>La cabaña no cuenta con detector de humo ni de monóxido de carbono, ni con aire acondicionado. La calefacción es con chimenea a leña.</li>
+      </ul>
+    </article>
+  </div>
+</main>
+{{> footer}}
+</body>
+</html>

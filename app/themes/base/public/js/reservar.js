@@ -8,8 +8,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(location.search);
 
   // ---------- Pasos ----------
+  // Sin extras para la estadía elegida, el paso 2 se salta (y se oculta en la barra de pasos).
+  const noExtras = () => !!S.cabin && !!S.quote && !S.eligible.length;
   function goStep(n) {
     if (n >= 2 && !S.cabin) n = 1;
+    if (n === 2 && noExtras()) n = S.step >= 3 ? 1 : 3;
+    $('[data-step-ind="2"]').hidden = noExtras();
+    const back = $('section[data-step="3"] [data-go="2"]');
+    if (back) back.textContent = noExtras() ? '← Cambiar fechas' : '← Volver a extras';
     S.step = n;
     $$('[data-step]').forEach((p) => { if (p.tagName === 'SECTION') p.hidden = Number(p.dataset.step) !== n; });
     $$('[data-step-ind]').forEach((li) => {
@@ -32,6 +38,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     onSubmit: (s) => { Object.assign(S, { checkIn: s.checkIn, checkOut: s.checkOut, guests: s.guests }); runSearch(); },
   });
   Object.assign(S, search.state);
+  // Tope de huéspedes = capacidad del alojamiento más grande (p. ej. 2 en una cabaña para dos)
+  api('/api/cabins').then((list) => {
+    const max = Math.max(...list.map((c) => c.capacity));
+    if (Number.isFinite(max) && max > 0) { search.setMaxGuests(max); S.guests = Math.min(S.guests, max); }
+  }).catch(() => {});
 
   async function runSearch(preselect) {
     if (!S.checkIn || !S.checkOut) return;

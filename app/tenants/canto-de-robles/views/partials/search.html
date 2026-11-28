@@ -1,0 +1,37 @@
+<form class="search-pill" action="/reservar" method="get" data-search data-max-guests="2" autocomplete="off">
+  <button type="button" class="search-pill__field" data-open="dates" data-part="in">
+    <span class="search-pill__label">Llegada</span>
+    <span class="search-pill__value" data-value="in">Agregar fecha</span>
+  </button>
+  <span class="search-pill__sep" aria-hidden="true"></span>
+  <button type="button" class="search-pill__field" data-open="dates" data-part="out">
+    <span class="search-pill__label">Salida</span>
+    <span class="search-pill__value" data-value="out">Agregar fecha</span>
+  </button>
+  <span class="search-pill__sep" aria-hidden="true"></span>
+  <button type="button" class="search-pill__field" data-open="guests">
+    <span class="search-pill__label">Huéspedes</span>
+    <span class="search-pill__value is-set" data-value="guests">2 huéspedes</span>
+  </button>
+  <input type="hidden" name="checkIn">
+  <input type="hidden" name="checkOut">
+  <input type="hidden" name="guests" value="2">
+  <button class="search-pill__submit" type="submit" aria-label="Buscar disponibilidad">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <span>Buscar</span>
+  </button>
+  <div class="popover popover--dates" data-pop="dates" hidden></div>
+  <div class="popover popover--guests" data-pop="guests" hidden>
+    <div class="stepper">
+      <div>
+        <strong>Huéspedes</strong>
+        <small>La cabaña es para 2 personas como máximo.</small>
+      </div>
+      <div class="stepper__ctrl">
+        <button type="button" data-step="-1" aria-label="Quitar huésped">−</button>
+        <output data-guests-out>2</output>
+        <button type="button" data-step="1" aria-label="Agregar huésped">+</button>
+      </div>
+    </div>
+  </div>
+</form>
