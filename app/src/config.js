@@ -28,7 +28,8 @@ const config = {
   baseUrl: cleanBaseUrl(env.BASE_URL),
   // Datos persistentes (bases de cada cliente + plataforma). En producción: fuera de la carpeta que se redespliega.
   // Producción sin DATA_DIR: ~/tureserva-data (fuera de la carpeta que Hostinger reemplaza en cada despliegue).
-  dataDir: path.resolve(env.DATA_DIR || (isProd ? path.join(os.homedir(), 'tureserva-data') : path.join(__dirname, '..', 'data'))),
+  // Acepta "~/carpeta" (carpeta personal), útil en Hostinger donde la ruta absoluta lleva el nº de usuario.
+  dataDir: path.resolve((env.DATA_DIR || '').replace(/^~(?=$|[\\/])/, os.homedir()) || (isProd ? path.join(os.homedir(), 'tureserva-data') : path.join(__dirname, '..', 'data'))),
   // 'multi': el cliente se detecta por dominio. 'single': siempre DEFAULT_TENANT (instalación propia de un cliente).
   tenantMode: env.TENANT_MODE === 'single' ? 'single' : 'multi',
   defaultTenant: env.DEFAULT_TENANT || 'conguillio',
