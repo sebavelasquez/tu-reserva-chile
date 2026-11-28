@@ -8,9 +8,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     ? '<div class="result-icon result-icon--ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></div>'
     : '<div class="result-icon result-icon--bad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></div>';
 
+  let waLink = '/contacto';
+  try { const c = await api('/api/config'); if (c.settings.whatsapp) waLink = `https://wa.me/${c.settings.whatsapp}`; } catch { /* sin config */ }
   const fail = (title, msg) => {
     box.innerHTML = `${icon('bad')}<h1 class="panel__title">${esc(title)}</h1><p class="panel__sub">${msg}</p>
-      <div class="step-actions step-actions--center"><a class="btn btn--primary" href="/reservar">Intentar nuevamente</a><a class="btn btn--outline" href="https://wa.me/56973582671" target="_blank" rel="noopener">Escríbenos por WhatsApp</a></div>`;
+      <div class="step-actions step-actions--center"><a class="btn btn--primary" href="/reservar">Intentar nuevamente</a><a class="btn btn--outline" href="${esc(waLink)}" target="_blank" rel="noopener">Escríbenos</a></div>`;
   };
 
   if (!ref) return fail('No encontramos la reserva', 'El enlace no es válido.');

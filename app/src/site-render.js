@@ -35,6 +35,7 @@ function siteVars(tenant, settings, c) {
     quoteText: c.quote.text, quoteAuthor: c.quote.author,
     locationTitle: c.location.title, locationText: c.location.text,
     phone: settings.phone, email: settings.email, address: settings.address,
+    waUrl: waUrl || '/contacto', // sin WhatsApp configurado, los botones llevan a Contacto
     checkIn: settings.check_in_time, checkOut: settings.check_out_time, bookingNote: settings.booking_note,
     mapUrl: c.location.map_query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.location.map_query)}` : '',
     mapEmbed: c.location.map_query ? `https://www.google.com/maps?q=${encodeURIComponent(c.location.map_query)}&z=12&output=embed` : '',
