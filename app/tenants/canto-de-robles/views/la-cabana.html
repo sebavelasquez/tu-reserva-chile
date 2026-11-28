@@ -12,31 +12,31 @@
     <a class="back-results" href="/reservar" data-back hidden>← Volver a la reserva</a>
     <nav class="crumbs" aria-label="Ruta"><a href="/">Inicio</a> / <span>La Cabaña</span></nav>
     <span hidden data-c="title"></span>
-    <h1 class="cabin-title">La cabaña <em>Canto de Robles</em></h1>
-    <p class="cabin-sub"><a href="#opiniones" class="rating-inline">★ {{reviewsRating}} · {{reviewsTotal}} reseñas</a> <span data-c="tagline"></span></p>
+    <h1 class="cr-h1">La cabaña Canto de Robles</h1>
+    <p class="cr-muted cr-subline"><a href="#opiniones" class="rating-inline">★ {{reviewsRating}} · {{reviewsTotal}} reseñas</a> · Favorito entre huéspedes · <span data-c="tagline"></span></p>
     <div class="gallery" data-gallery></div>
   </div>
 
   <div class="container cabin-layout">
     <div>
       <div class="cabin-facts" data-facts></div>
-      <h2 class="h3">Sobre la cabaña</h2>
+      <h2 class="cr-h2">Sobre la cabaña</h2>
       <div class="prose" data-c="description"></div>
-      <h2 class="h3">Lo que incluye</h2>
+      <hr class="cr-hr">
+      <h2 class="cr-h2" id="servicios">Lo que incluye</h2>
       <ul class="amenities" data-amenities></ul>
-      <p class="muted-note">No incluye lavadora, secadora ni aire acondicionado. La cabaña no cuenta con detector de humo ni de monóxido de carbono.</p>
-
-      <div class="host-card" data-reveal>
+      <p class="cr-muted">No incluye lavadora, secadora ni aire acondicionado. La cabaña no cuenta con detector de humo ni de monóxido de carbono.</p>
+      <hr class="cr-hr">
+      <div class="host-card" id="anfitriona">
         <img src="/media/fotos/perros.webp" alt="Los dos perros de la casa sentados en el pasto" loading="lazy">
         <div>
-          <p class="eyebrow">Tu anfitriona</p>
-          <h2 class="h3">Sandra</h2>
-          <p>Superanfitriona en Airbnb, con 9 años recibiendo huéspedes. Vive en la misma parcela: te recibe en persona, te muestra el lugar y te da sus mejores datos de Pucón. Responde en menos de una hora.</p>
-          <p class="muted-note">En la parcela también viven sus perros, muy amistosos.</p>
+          <h2 class="cr-h2">Tu anfitriona: Sandra</h2>
+          <p class="cr-muted">Superanfitriona · 9 años recibiendo huéspedes · responde en menos de una hora</p>
+          <p>Vive en la misma parcela: te recibe en persona, te muestra el lugar y te da sus mejores datos de Pucón. En la parcela también viven sus perros, muy amistosos.</p>
         </div>
       </div>
-
-      <h2 class="h3">Bueno saber</h2>
+      <hr class="cr-hr">
+      <h2 class="cr-h2">Bueno saber</h2>
       <ul class="rules">
         <li><strong>Check-in</strong><span>desde las {{checkIn}}</span></li>
         <li><strong>Check-out</strong><span>hasta las {{checkOut}}</span></li>
@@ -47,7 +47,7 @@
     </div>
 
     <aside class="book-card" aria-label="Reservar">
-      <div class="book-card__price"><strong data-c="price"></strong><span>/ noche</span></div>
+      <div class="book-card__price"><strong data-c="price"></strong><span>noche</span></div>
       <form data-search data-custom="1" class="field-group" autocomplete="off">
         <div class="field-row">
           <button type="button" class="field-btn" data-open="dates"><small>Llegada</small><span data-value="in">Agregar fecha</span></button>
@@ -68,32 +68,27 @@
         <button type="submit" hidden></button>
       </form>
       <div data-quote aria-live="polite"></div>
-      <button type="button" class="btn btn--primary btn--lg btn--block" data-book>Elegir fechas</button>
+      <button type="button" class="btn btn--primary btn--block" data-book>Elegir fechas</button>
       <p class="note">Reserva directa, sin comisiones de plataforma. Mínimo {{minNights}} noches.</p>
     </aside>
   </div>
 
   <!--section:reviews-->
-  <section class="section reviews reviews--compact" id="opiniones" aria-labelledby="reviews-title">
-    <div class="container">
-      <div class="reviews__grid">
-        <div class="rv-score" data-reveal>
-          <p class="eyebrow">Opiniones reales</p>
-          <p class="rv-score__num">{{{reviewsScore}}}</p>
-          {{{reviewsStars}}}
-          <p class="rv-score__meta">{{{reviewsCount}}} reseñas en {{reviewsSource}}</p>
-          <p class="rv-score__badge">{{reviewsBadge}}</p>
-        </div>
-        <div>
-          <h2 class="display" id="reviews-title" data-reveal>Lo que dicen <em>quienes ya vinieron</em></h2>
-          <ul class="rv-cats">{{{reviewsCategories}}}</ul>
-        </div>
+  <section class="container cr-section reviews" id="opiniones" aria-labelledby="reviews-title">
+    <h2 class="cr-h1 cr-rating-title" id="reviews-title"><span aria-hidden="true">★</span> {{reviewsRating}} · {{reviewsTotal}} reseñas</h2>
+    <div class="reviews__grid">
+      <div class="rv-score" data-reveal>
+        <p class="rv-score__num">{{{reviewsScore}}}</p>
+        {{{reviewsStars}}}
+        <p class="rv-score__meta">{{{reviewsCount}}} reseñas en {{reviewsSource}}</p>
+        <p class="rv-score__badge">{{reviewsBadge}}</p>
       </div>
-      <!--section:reviewItems-->
-      <div class="rv-cards">{{{reviewsItems}}}</div>
-      <!--/section:reviewItems-->
-      <div data-reveal>{{{reviewsLink}}}</div>
+      <ul class="rv-cats">{{{reviewsCategories}}}</ul>
     </div>
+    <!--section:reviewItems-->
+    <div class="rv-cards">{{{reviewsItems}}}</div>
+    <!--/section:reviewItems-->
+    {{{reviewsLink}}}
   </section>
   <!--/section:reviews-->
 </main>

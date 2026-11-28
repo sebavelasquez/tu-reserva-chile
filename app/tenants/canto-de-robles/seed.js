@@ -49,7 +49,7 @@ const SETTINGS = {
 
 // "Mi sitio": colores, tipografías, redes y opiniones (las vistas son a medida: tenants/canto-de-robles/views).
 const CONTENT = {
-  theme: { primary: '#8a5a2b', dark: '#1e2a20', accent: '#6f8f3e', font_body: 'Work Sans', font_display: 'Fraunces' },
+  theme: { primary: '#00665f', dark: '#242727', accent: '#0eb56a', font_body: 'Sistema', font_display: 'Sistema' },
   brand: { tagline: 'Cabaña en el bosque, a 10 minutos de Pucón', logo: '' },
   hero: {
     eyebrow: 'Pucón · Región de La Araucanía', title: 'Despierta con el canto del bosque',

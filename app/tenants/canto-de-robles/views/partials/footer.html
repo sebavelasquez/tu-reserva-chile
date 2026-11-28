@@ -1,12 +1,12 @@
-<section class="cta-band cta-band--canto" data-reveal>
-  <div class="container cta-band__inner">
+<section class="container cr-cta" aria-label="Reservar">
+  <div class="cr-cta__card">
     <div>
-      <p class="eyebrow eyebrow--light">Desde {{priceFrom}} la noche · mínimo {{minNights}} noches</p>
-      <h2 class="cta-band__title">Tu escapada al bosque, <em>a 10 minutos de Pucón</em></h2>
+      <h2 class="cr-h2">¿Te escapas al bosque?</h2>
+      <p class="cr-muted">Desde {{priceFrom}} la noche · mínimo {{minNights}} noches · reserva directa, sin comisiones.</p>
     </div>
-    <div class="cta-band__actions">
-      <a class="btn btn--light btn--lg" href="/reservar">Ver disponibilidad</a>
-      {{{waButton}}}
+    <div class="cr-cta__actions">
+      <a class="btn btn--primary" href="/reservar">Ver disponibilidad</a>
+      <a class="btn btn--secondary" href="{{waUrl}}" target="_blank" rel="noopener">Escribir por WhatsApp</a>
     </div>
   </div>
 </section>

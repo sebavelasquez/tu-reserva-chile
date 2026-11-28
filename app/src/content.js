@@ -16,6 +16,8 @@ const FONTS = {
   'Work Sans': { family: "'Work Sans'", css: 'Work+Sans:wght@300;400;600;700;800' },
   'Josefin Sans': { family: "'Josefin Sans'", css: 'Josefin+Sans:wght@300;400;600;700' },
   Fraunces: { family: "'Fraunces'", css: 'Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;1,9..144,400' },
+  // Fuente del dispositivo (San Francisco en Apple, Segoe UI en Windows, Roboto en Android): no se descarga nada.
+  Sistema: { family: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans','Liberation Sans'", css: '' },
 };
 const FONT_NAMES = Object.keys(FONTS);
 
@@ -133,8 +135,10 @@ function themeCss(theme) {
     + `--font:${FONTS[t.font_body].family},ui-sans-serif,system-ui,sans-serif;--font-wide:${FONTS[t.font_display].family},${FONTS[t.font_body].family},sans-serif;}\n`;
 }
 
+/** URL de Google Fonts para el tema; '' si sólo usa la fuente del sistema (no se carga nada). */
 function fontsHref(theme) {
-  const names = [...new Set([theme.font_body, theme.font_display])].filter((n) => FONTS[n]);
+  const names = [...new Set([theme.font_body, theme.font_display])].filter((n) => FONTS[n] && FONTS[n].css);
+  if (!names.length) return '';
   return `https://fonts.googleapis.com/css2?${names.map((n) => `family=${FONTS[n].css}`).join('&')}&display=swap`;
 }
 

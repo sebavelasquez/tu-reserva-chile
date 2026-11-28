@@ -82,8 +82,11 @@ function siteVars(tenant, settings, c) {
     c.social.facebook && `<a href="${esc(c.social.facebook)}" target="_blank" rel="noopener" aria-label="Facebook">${ICON_FB}</a>`,
   ].filter(Boolean).join('');
 
+  const fonts = fontsHref(c.theme);
   const raw = {
     ...reviewsHtml(r),
+    // Google Fonts sólo si el tema usa alguna (con "Sistema" no se carga nada)
+    fontsLink: fonts ? `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${esc(fonts)}">` : '',
     brandMark: c.brand.logo ? imgTag(c.brand.logo, '', 'width="44" height="44"') : `<span class="brand__mono" aria-hidden="true">${esc(initials(name))}</span>`,
     footerLogo: c.brand.logo ? imgTag(c.brand.logo, name, 'width="88" height="88" loading="lazy"') : `<span class="brand__mono brand__mono--lg" aria-hidden="true">${esc(initials(name))}</span>`,
     heroMedia: imgTag(c.hero.image, '', 'fetchpriority="high"'),

@@ -7,31 +7,25 @@
 <body class="canto">
 {{> header}}
 <main id="main">
-  <section class="hero hero--page hero--canto" data-hero>
-    <div class="hero__media" data-hero-media>
-      <img src="/media/fotos/jardin-cerros.webp" alt="" fetchpriority="high">
-      <div class="hero__shade"></div>
-    </div>
-    <div class="hero__content" data-hero-content>
-      <p class="eyebrow eyebrow--light hero-anim">Contacto</p>
-      <h1 class="hero__title hero-anim">Conversemos <em>sobre tu viaje</em></h1>
-      <p class="hero__lead hero-anim">¿Dudas sobre fechas, cómo llegar o qué llevar? Escríbenos y te respondemos rápido.</p>
-    </div>
+  <section class="container cr-page-head">
+    <nav class="crumbs" aria-label="Ruta"><a href="/">Inicio</a> / <span>Contacto</span></nav>
+    <h1 class="cr-h1">Contacto</h1>
+    <p class="cr-muted">¿Dudas sobre fechas, cómo llegar o qué llevar? Escríbenos y te respondemos rápido.</p>
   </section>
 
-  <section class="section">
-    <div class="container location__grid">
+  <section class="container cr-section">
+    <div class="location__grid">
       <div>
-        <p class="eyebrow" data-reveal>Canto de Robles · Pucón</p>
-        <h2 class="display" data-reveal>Hablemos por <em>WhatsApp</em></h2>
-        <p class="lead" data-reveal>Es la forma más rápida de contactarnos. También puedes dejarnos un mensaje en el formulario.</p>
-        <ul class="facts facts--stack" data-reveal>{{{contactFacts}}}</ul>
+        <h2 class="cr-h2">Hablemos por WhatsApp</h2>
+        <p class="cr-muted">Es la forma más rápida de contactarnos. También puedes dejarnos un mensaje en el formulario.</p>
+        <a class="btn btn--primary" href="{{waUrl}}" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+        <ul class="facts facts--stack">{{{contactFacts}}}</ul>
         {{{mapFrame}}}
-        <a class="link-arrow" href="https://maps.app.goo.gl/wQa8Qht6ybW3WAdg7" target="_blank" rel="noopener" data-reveal>Abrir la ubicación en Google Maps <span aria-hidden="true">→</span></a>
+        <a class="link-arrow" href="https://maps.app.goo.gl/wQa8Qht6ybW3WAdg7" target="_blank" rel="noopener">Abrir la ubicación en Google Maps <span aria-hidden="true">→</span></a>
       </div>
-      <form class="panel" data-contact novalidate data-reveal>
-        <h2 class="panel__title">Envíanos un mensaje</h2>
-        <p class="panel__sub">Te responderemos lo antes posible.</p>
+      <form class="panel" data-contact novalidate>
+        <h2 class="cr-h2">Envíanos un mensaje</h2>
+        <p class="cr-muted">Te responderemos lo antes posible.</p>
         <div class="form-grid">
           <div class="field full"><label for="c-name">Nombre</label><input id="c-name" name="name" required maxlength="100" autocomplete="name"></div>
           <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required maxlength="150" autocomplete="email"></div>
@@ -40,7 +34,7 @@
           <div class="hp" aria-hidden="true"><label for="c-web">No completar</label><input id="c-web" name="website" tabindex="-1" autocomplete="off"></div>
         </div>
         <div data-status aria-live="polite"></div>
-        <button class="btn btn--primary btn--lg btn--block" type="submit">Enviar mensaje</button>
+        <button class="btn btn--primary btn--block" type="submit">Enviar mensaje</button>
       </form>
     </div>
   </section>
