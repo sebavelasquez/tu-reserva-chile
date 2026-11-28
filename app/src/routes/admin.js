@@ -70,6 +70,16 @@ router.post('/password', async (req, res) => {
   res.json({ ok: true });
 });
 
+router.post('/email', async (req, res) => {
+  const p = z.object({ current: z.string().max(200), email: z.string().max(150) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
+  const err = await auth.changeEmail(req.admin.id, p.data.current, p.data.email);
+  if (err) return res.status(400).json({ error: err });
+  audit(req.admin.email, 'email.changed', { to: p.data.email.toLowerCase().trim() }, req.ip);
+  auth.destroySession(req, res);
+  res.json({ ok: true });
+});
+
 // ---------- Dashboard ----------
 router.get('/dashboard', (req, res) => {
   core.expirePending();

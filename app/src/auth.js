@@ -87,4 +87,19 @@ async function changePassword(adminId, current, next) {
   return null;
 }
 
-module.exports = { verifyLogin, createSession, destroySession, loadSession, requireAdmin, createAdmin, changePassword, validatePasswordStrength };
+const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
+
+/** Cambia el email de acceso (pide la contraseña actual). Devuelve un mensaje de error o null. */
+async function changeEmail(adminId, current, nextEmail) {
+  const admin = db.prepare('SELECT * FROM admins WHERE id = ?').get(adminId);
+  if (!admin || !(await bcrypt.compare(String(current), admin.password_hash))) return 'La contraseña actual no es correcta.';
+  const email = String(nextEmail || '').toLowerCase().trim();
+  if (email.length > 150 || !EMAIL_RE.test(email)) return 'Escribe un email válido.';
+  if (email === admin.email) return 'Ese ya es tu email de acceso.';
+  if (db.prepare('SELECT 1 FROM admins WHERE email = ? AND id <> ?').get(email, adminId)) return 'Ese email ya lo usa otro usuario del panel.';
+  db.prepare('UPDATE admins SET email = ? WHERE id = ?').run(email, adminId);
+  db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(adminId); // vuelve a ingresar con el nuevo email
+  return null;
+}
+
+module.exports = { verifyLogin, createSession, destroySession, loadSession, requireAdmin, createAdmin, changePassword, changeEmail, validatePasswordStrength };

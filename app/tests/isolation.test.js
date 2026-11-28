@@ -287,3 +287,21 @@ test('en producción no se aceptan pagos de prueba salvo ALLOW_TEST_PAYMENTS', (
     runWithTenant(platform.getTenantBySlug('conguillio'), () => assert.equal(webpayConfig().ready, true));
   } finally { config.isProd = prev.isProd; config.allowTestPayments = prev.allow; }
 });
+
+test('cambiar email de acceso: pide contraseña, no repite emails y cierra la sesión', async () => {
+  const demo = platform.getTenantBySlug('demo');
+  await runWithTenant(demo, async () => { await createAdmin('otro@demo.test', PW); });
+  const l = await req('hostaldemo.cl', 'POST', '/api/admin/login', { body: { email: 'otro@demo.test', password: PW } });
+  const s = { cookie: l.headers['set-cookie'][0].split(';')[0], csrf: l.json.csrf };
+  const bad = await req('hostaldemo.cl', 'POST', '/api/admin/email', { ...s, body: { current: 'mala', email: 'nuevo@demo.test' } });
+  assert.equal(bad.status, 400);
+  const taken = await req('hostaldemo.cl', 'POST', '/api/admin/email', { ...s, body: { current: PW, email: 'ADMIN@demo.test' } });
+  assert.match(taken.json.error, /otro usuario/);
+  const invalid = await req('hostaldemo.cl', 'POST', '/api/admin/email', { ...s, body: { current: PW, email: 'no-es-email' } });
+  assert.equal(invalid.status, 400);
+  const ok = await req('hostaldemo.cl', 'POST', '/api/admin/email', { ...s, body: { current: PW, email: ' Nuevo@Demo.test ' } });
+  assert.equal(ok.status, 200);
+  assert.equal((await req('hostaldemo.cl', 'GET', '/api/admin/dashboard', { cookie: s.cookie })).status, 401);
+  assert.equal((await req('hostaldemo.cl', 'POST', '/api/admin/login', { body: { email: 'otro@demo.test', password: PW } })).status, 401);
+  assert.equal((await req('hostaldemo.cl', 'POST', '/api/admin/login', { body: { email: 'nuevo@demo.test', password: PW } })).status, 200);
+});

@@ -826,6 +826,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="field"><label>Nueva contraseña</label><input type="password" name="next" autocomplete="new-password" minlength="12"></div>
         <div class="field"><label>Repetir nueva</label><input type="password" name="next2" autocomplete="new-password"></div>
       </div><p class="muted">Mínimo 12 caracteres, combinando mayúsculas, minúsculas, números o símbolos. Se cerrará tu sesión.</p><button class="btn btn--primary" type="submit">Cambiar contraseña</button></form>
+      <form class="card" data-login-email><h2>Cambiar email de acceso</h2><div class="grid3">
+        <div class="field"><label>Email actual</label><input type="email" value="${esc(me || '')}" disabled></div>
+        <div class="field"><label>Nuevo email</label><input type="email" name="email" maxlength="150" autocomplete="email" required></div>
+        <div class="field"><label>Contraseña actual</label><input type="password" name="current" autocomplete="current-password" required></div>
+      </div><p class="muted">Es el email con que entras a este panel. Los avisos de reservas van al <strong>Email</strong> de arriba. Se cerrará tu sesión.</p><button class="btn btn--primary" type="submit">Cambiar email</button></form>
       <div class="card"><h2>Actividad reciente</h2><div data-audit class="table-wrap"></div></div>`;
     $('[data-settings]').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -841,6 +846,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const f = e.target;
       if (f.next.value !== f.next2.value) return toast('Las contraseñas nuevas no coinciden', true);
       try { await api('/password', { method: 'POST', body: { current: f.current.value, next: f.next.value } }); toast('Contraseña actualizada'); showLogin('Ingresa con tu nueva contraseña.'); } catch (err) { toast(err.message, true); }
+    });
+    $('[data-login-email]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const email = f.email.value.trim();
+      try { await api('/email', { method: 'POST', body: { current: f.current.value, email } }); toast('Email de acceso actualizado'); showLogin(`Ingresa con tu nuevo email: ${email}`); } catch (err) { toast(err.message, true); }
     });
     const log = await api('/audit');
     $('[data-audit]').innerHTML = `<table class="t"><thead><tr><th>Fecha (UTC)</th><th>Usuario</th><th>Acción</th><th>IP</th></tr></thead><tbody>${log.slice(0, 50).map((l) => `<tr><td>${esc(l.created_at)}</td><td>${esc(l.actor)}</td><td>${esc(l.action)}</td><td>${esc(l.ip || '')}</td></tr>`).join('')}</tbody></table>`;
