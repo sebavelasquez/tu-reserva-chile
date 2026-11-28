@@ -32,7 +32,9 @@
       <p>Obligatoria para el panel de la plataforma.</p>
       <ol class="enroll-steps">
         <li>Instala una app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…).</li>
-        <li>Agrega una cuenta nueva e ingresa esta clave (o abre el enlace desde el teléfono):<br><code class="secret" data-secret>…</code><br><a data-otpauth href="#">Abrir en la app</a></li>
+        <li>En la app toca <strong>Agregar</strong> (o <strong>+</strong>) → <strong>Escanear código QR</strong> y apunta a este código:
+          <img class="qr" data-qr alt="Código QR para la app de autenticación" width="200" height="200">
+          <details class="qr-alt"><summary>¿No puedes escanear? Ingresa la clave a mano</summary><code class="secret" data-secret>…</code><br><a data-otpauth href="#">Abrir en la app (desde el teléfono)</a></details></li>
         <li>Escribe el código de 6 dígitos que muestra la app.</li>
       </ol>
       <form data-enroll><div class="field"><input name="code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" required></div>

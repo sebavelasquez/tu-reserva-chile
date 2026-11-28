@@ -58,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const r = await api('/2fa/start', { method: 'POST', body: {} });
     $('[data-secret]').textContent = r.secret.replace(/(.{4})/g, '$1 ').trim();
     $('[data-otpauth]').href = r.otpauth;
+    $('[data-qr]').src = r.qr;
   }
   $('[data-enroll]').addEventListener('submit', async (e) => {
     e.preventDefault();

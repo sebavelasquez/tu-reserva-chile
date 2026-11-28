@@ -14,6 +14,7 @@ const platform = require('./platform');
 const { runWithTenant } = require('./tenancy');
 const { tenantDb, db } = require('./db');
 const { seed } = require('./seed');
+const QRCode = require('qrcode');
 const totp = require('./totp');
 const { sealPlatform, openPlatform } = require('./secrets');
 const { validatePasswordStrength } = require('./auth');
@@ -139,10 +140,13 @@ router.post('/login', loginLimiter, async (req, res) => {
   res.json({ email: a.email, csrf });
 });
 
-router.post('/2fa/start', requireSuper('enroll'), (req, res) => {
+router.post('/2fa/start', requireSuper('enroll'), async (req, res) => {
   const secret = totp.newSecret();
   pdb.prepare('UPDATE super_sessions SET pending_secret = ? WHERE id_hash = ?').run(sealPlatform('totp', secret), req.super.id_hash);
-  res.json({ secret, otpauth: totp.otpauthUrl(secret, req.super.email, config.platformName) });
+  const otpauth = totp.otpauthUrl(secret, req.super.email, config.platformName);
+  // QR generado en el servidor (PNG en data:) para escanearlo con la app de autenticación
+  const qr = await QRCode.toDataURL(otpauth, { errorCorrectionLevel: 'M', margin: 1, width: 240 });
+  res.json({ secret, otpauth, qr });
 });
 
 router.post('/2fa/confirm', requireSuper('enroll'), (req, res) => {

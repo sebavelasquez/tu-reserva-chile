@@ -61,6 +61,7 @@ test('primer ingreso exige activar 2FA; luego el código es obligatorio y no se 
   const st = await req(PLAT, 'POST', '/api/super/2fa/start', { body: {} });
   secret = st.json.secret;
   assert.match(st.json.otpauth, /^otpauth:\/\/totp\//);
+  assert.match(st.json.qr, /^data:image\/png;base64,/);
   assert.equal((await req(PLAT, 'POST', '/api/super/2fa/confirm', { body: { code: '000000' } })).status, 400);
   const code = totp.codeAt(secret, Math.floor(Date.now() / 30000));
   const ok = await req(PLAT, 'POST', '/api/super/2fa/confirm', { body: { code } });
