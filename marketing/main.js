@@ -22,12 +22,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $$('[data-price]').forEach((el) => { const v = SITE.prices[el.dataset.price]; if (v) el.textContent = clp(v); });
   $$('[data-year]').forEach((el) => { el.textContent = new Date().getFullYear(); });
 
-  // Teléfono con la web real del ejemplo (se carga al acercarse, para no demorar la portada)
-  const frame = $('[data-demo-frame]');
-  if (frame) {
-    const load = () => { if (!frame.src) frame.src = SITE.demoUrl; };
-    if ('IntersectionObserver' in window) new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { load(); o.disconnect(); } }, { rootMargin: '400px' }).observe(frame);
-    else load();
+  // Video del teléfono: se descarga y reproduce sólo cuando está a la vista
+  const vid = $('[data-phone-video]');
+  if (vid && 'IntersectionObserver' in window && !reduce) {
+    new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause(); }), { threshold: 0.3 }).observe(vid);
   }
 
   // Calculadora de ahorro
@@ -77,11 +75,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const steps = $('[data-steps]');
   const stepEls = $$('.step', steps);
   const fill = $('[data-steps-fill]');
+  const stepsSec = $('[data-steps-sec]');
   function onStepsScroll() {
-    const r = steps.getBoundingClientRect();
-    const p = Math.min(1, Math.max(0, (innerHeight * 0.8 - r.top) / (r.height + innerHeight * 0.3)));
+    let p;
+    if (desktop.matches) {
+      // Escritorio: la sección queda fija y el avance se reparte en todo su alto (más lento)
+      const r = stepsSec.getBoundingClientRect();
+      p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+      p = Math.min(1, p * 1.15);
+    } else {
+      const r = steps.getBoundingClientRect();
+      p = Math.min(1, Math.max(0, (innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.6)));
+    }
     if (fill) fill.style.width = `${(p * 100).toFixed(1)}%`;
-    stepEls.forEach((s, i) => s.classList.toggle('is-on', reduce || p >= i / stepEls.length + 0.02));
+    stepEls.forEach((s, i) => s.classList.toggle('is-on', reduce || p >= i / stepEls.length + 0.05));
   }
 
   // ---------- Menú y apariciones ----------

@@ -157,16 +157,23 @@ mark { background: linear-gradient(transparent 58%, var(--lime) 58%); color: inh
 
 /* Ejemplo en vivo: teléfono con la web real */
 .example { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center; }
-.phone { position: relative; justify-self: center; width: 282px; padding: 14px; background: var(--ink); border-radius: 46px; box-shadow: 0 50px 80px -40px rgba(13, 15, 12, .55), inset 0 0 0 2px #2a2e27; }
+.phone { position: relative; justify-self: center; width: 290px; padding: 14px; background: var(--ink); border-radius: 46px; box-shadow: 0 50px 80px -40px rgba(13, 15, 12, .55), inset 0 0 0 2px #2a2e27; }
 .phone__notch { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 84px; height: 22px; background: var(--ink); border-radius: 999px; z-index: 2; }
-.phone__screen { width: 254px; height: 550px; border-radius: 34px; overflow: hidden; background: var(--soft); position: relative; }
-.phone__screen iframe { position: absolute; top: 0; left: 0; width: 390px; height: 845px; border: 0; transform: scale(.6513); transform-origin: 0 0; }
+.phone__screen { width: 262px; height: 520px; border-radius: 34px; overflow: hidden; background: var(--soft); position: relative; }
+.phone__screen video { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
 
-/* Pasos */
+/* Pasos: en escritorio la sección queda fija y avanza lento con el scroll */
+.steps-sec { padding: 0; }
+.steps-sec__sticky { padding-top: clamp(72px, 9vw, 120px); padding-bottom: clamp(72px, 9vw, 120px); }
+@media (min-width: 1001px) {
+  .steps-sec { height: 300vh; }
+  .steps-sec__sticky { position: sticky; top: 0; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+}
+
 .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; position: relative; }
 .steps__line { position: absolute; left: 0; right: 0; top: 19px; height: 3px; background: #2a2e27; border-radius: 3px; z-index: 0; }
-.steps__line span { display: block; height: 100%; width: 0; background: var(--lime); border-radius: 3px; transition: width .15s linear; }
-.step { position: relative; z-index: 1; padding-top: 0; opacity: .35; transform: translateY(18px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
+.steps__line span { display: block; height: 100%; width: 0; background: var(--lime); border-radius: 3px; transition: width .35s var(--ease); }
+.step { position: relative; z-index: 1; padding-top: 0; opacity: .3; transform: translateY(22px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
 .step__n { display: inline-block; background: #2a2e27; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .04em; padding: 9px 16px; border-radius: 999px; margin-bottom: 18px; transition: background .4s, color .4s, transform .4s var(--ease); }
 .step h3 { font-size: 20px; font-weight: 800; margin-bottom: 8px; letter-spacing: -.02em; }
 .step p { margin: 0; color: #b9beb2; font-weight: 500; }
