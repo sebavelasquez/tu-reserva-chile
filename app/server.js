@@ -192,7 +192,7 @@ function createApp() {
     const xff = xffList.length;
     // ¿La app identifica al visitante real? (primer salto del proxy = visitante). Sin exponer IPs.
     const clientIpResolved = xff > 0 && req.ip === xffList[0];
-    res.set('Cache-Control', 'no-store').json({ ok: storage === 'ok', storage, uptimeSec: Math.round(process.uptime()), bookings: db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n, proxy: { forwardedHops: xff, clientIpResolved, protocol: req.protocol, secure: req.secure } });
+    res.set('Cache-Control', 'no-store').json({ ok: storage === 'ok', storage, uptimeSec: Math.round(process.uptime()), bookings: db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n, host: platform.normalizeHost(req.get('host')), proxy: { forwardedHops: xff, clientIpResolved, protocol: req.protocol, secure: req.secure } });
   });
 
   app.use('/api/admin', require('./src/routes/admin'));
