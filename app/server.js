@@ -173,6 +173,13 @@ function createApp() {
     if (hasBody && !isUpload && !req.is('application/json')) return res.status(415).json({ error: 'Se requiere JSON' });
     next();
   });
+  // Estado del servicio (para verificar despliegues): no expone rutas ni datos sensibles.
+  app.get('/api/health', (req, res) => {
+    let storage = 'ok';
+    try { fs.accessSync(config.dataDir, fs.constants.W_OK); db.prepare('SELECT 1').get(); } catch { storage = 'error'; }
+    res.set('Cache-Control', 'no-store').json({ ok: storage === 'ok', storage, uptimeSec: Math.round(process.uptime()), bookings: db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n });
+  });
+
   app.use('/api/admin', require('./src/routes/admin'));
   app.use('/api', require('./src/routes/public'));
   app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));

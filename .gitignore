@@ -7,6 +7,7 @@ app/data/
 
 # Secretos
 .env
+.env.*
 !.env.example
 
 # Material de origen pesado (no se despliega)

@@ -1,5 +1,6 @@
 'use strict';
 const path = require('node:path');
+const os = require('node:os');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 
 const env = process.env;
@@ -10,7 +11,8 @@ const config = {
   port: Number(env.PORT || 3000),
   baseUrl: (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, ''),
   // Datos persistentes (bases de cada cliente + plataforma). En producción: fuera de la carpeta que se redespliega.
-  dataDir: path.resolve(env.DATA_DIR || path.join(__dirname, '..', 'data')),
+  // Producción sin DATA_DIR: ~/tureserva-data (fuera de la carpeta que Hostinger reemplaza en cada despliegue).
+  dataDir: path.resolve(env.DATA_DIR || (isProd ? path.join(os.homedir(), 'tureserva-data') : path.join(__dirname, '..', 'data'))),
   // 'multi': el cliente se detecta por dominio. 'single': siempre DEFAULT_TENANT (instalación propia de un cliente).
   tenantMode: env.TENANT_MODE === 'single' ? 'single' : 'multi',
   defaultTenant: env.DEFAULT_TENANT || 'conguillio',

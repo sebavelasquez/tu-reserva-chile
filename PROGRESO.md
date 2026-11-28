@@ -33,7 +33,8 @@
 
 ## Pendientes del dueño / Sebastián
 - [x] Hostinger: plan de Sebastián = **Unlimited Web Hosting** (= Business) → soporta Node.js (hasta 5 apps, Node 22/24). Límites: 120 s por petición, sin workers permanentes (la expiración de reservas ya se hace en cada petición, OK). Poner `DB_PATH` fuera de la carpeta que se redespliega.
-- [ ] Despliegue en Hostinger (crear app Node.js en hPanel, variables de entorno, dominio).
+- [ ] Despliegue de PRUEBA en Hostinger (en curso): Web App Node.js desde GitHub, Root directory `app`, entry `server.js`, Node 24, dominio temporal hostingersite.com, **modo single (Conguillío)**, variables importadas desde `app/.env.hostinger` (local, ignorado por git; trae SECRETS_KEY y admin generados; falta poner BASE_URL). Datos en `~/tureserva-data` (fuera de la carpeta que Hostinger reemplaza). Verificar con `/api/health` y que una reserva sobreviva a un redeploy.
+  - Hostinger: cada dominio/subdominio = un sitio separado; la app "duerme" sin tráfico; no hay workers permanentes ni puertos propios; límite 120 s por petición.
 - [ ] Método de pago: Mercado Pago (Access Token) y/o Webpay producción → ingresarlos en Panel → Pagos del cliente; datos bancarios también ahí.
 - [ ] Probar Mercado Pago con credenciales TEST- (implementado, sin probar).
 - [ ] Confirmar precios (hoy los de Wix: $89.989/noche, Lleuque $100.000, +$10.000 por huésped sobre 2).
