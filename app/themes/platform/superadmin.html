@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Superadmin · Tu Reserva Chile</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/admin.css">
+<script src="/super.js" defer></script>
+</head>
+<body class="admin">
+  <main class="login" data-view="login" hidden>
+    <form class="login__card" data-login>
+      <h1>Tu Reserva Chile</h1>
+      <p>Panel de la plataforma</p>
+      <div class="field"><label for="s-email">Email</label><input id="s-email" name="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="s-pass">Contraseña</label><input id="s-pass" name="password" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="s-code">Código de verificación (6 dígitos)</label><input id="s-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="De tu app de autenticación"></div>
+      <div data-msg aria-live="polite"></div>
+      <button class="btn btn--primary btn--lg btn--block" type="submit">Ingresar</button>
+    </form>
+  </main>
+
+  <main class="login" data-view="enroll" hidden>
+    <div class="login__card">
+      <h1>Activa la verificación en dos pasos</h1>
+      <p>Obligatoria para el panel de la plataforma.</p>
+      <ol class="enroll-steps">
+        <li>Instala una app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…).</li>
+        <li>Agrega una cuenta nueva e ingresa esta clave (o abre el enlace desde el teléfono):<br><code class="secret" data-secret>…</code><br><a data-otpauth href="#">Abrir en la app</a></li>
+        <li>Escribe el código de 6 dígitos que muestra la app.</li>
+      </ol>
+      <form data-enroll><div class="field"><input name="code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" required></div>
+        <div data-msg aria-live="polite"></div>
+        <button class="btn btn--primary btn--lg btn--block" type="submit">Activar y entrar</button></form>
+    </div>
+  </main>
+
+  <div class="app app--super" data-view="app" hidden>
+    <main class="main" id="main">
+      <div class="ph"><div><h1>Clientes</h1><p data-sub></p></div>
+        <div class="ph__actions"><button class="btn btn--primary" data-new>Nuevo cliente</button><button class="btn btn--outline" data-logout>Cerrar sesión</button></div></div>
+      <div data-list><p class="muted">Cargando…</p></div>
+      <div class="card"><h2>Actividad de la plataforma</h2><div class="table-wrap" data-audit></div></div>
+    </main>
+  </div>
+
+  <dialog class="modal" data-modal>
+    <div class="modal__inner">
+      <div class="modal__head"><h2 data-modal-title></h2><button type="button" class="modal__x" data-modal-close aria-label="Cerrar">✕</button></div>
+      <div class="modal__body" data-modal-body></div>
+      <div class="modal__foot" data-modal-foot></div>
+    </div>
+  </dialog>
+  <div class="toast" data-toast role="status" aria-live="polite" hidden></div>
+</body>
+</html>

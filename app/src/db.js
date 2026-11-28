@@ -176,6 +176,11 @@ function tenantDb(slug) {
   return d;
 }
 
+function closeTenant(slug) {
+  const d = cache.get(slug);
+  if (d) { try { d.close(); } catch { /* */ } cache.delete(slug); }
+}
+
 function closeAll() {
   for (const d of cache.values()) { try { d.close(); } catch { /* */ } }
   cache.clear();
@@ -205,4 +210,4 @@ function audit(actor, action, detail, ip) {
     .run(String(actor), action, detail ? JSON.stringify(detail).slice(0, 4000) : null, ip || null);
 }
 
-module.exports = { db, tx, audit, tenantDb, tenantDbFile, openDatabase, closeAll, SLUG_RE };
+module.exports = { db, tx, audit, tenantDb, tenantDbFile, openDatabase, closeAll, closeTenant, SLUG_RE };

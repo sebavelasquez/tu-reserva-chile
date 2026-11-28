@@ -141,3 +141,16 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .item-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: var(--cloud); }
 .sticky-save { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; margin-top: 16px; }
 .cab-row__noimg { width: 72px; height: 56px; border-radius: 10px; background: var(--mist); }
+
+/* ---------- F4: superadmin ---------- */
+.app--super { grid-template-columns: 1fr; }
+.app--super .main { max-width: 1100px; margin: 0 auto; width: 100%; }
+.tenant-card h2 { font-size: 20px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kpis--sm { margin: 12px 0; }
+.kpis--sm .kpi { padding: 12px; }
+.kpis--sm .kpi strong { font-size: 22px; }
+.dom { display: inline-flex; align-items: center; gap: 4px; background: var(--cloud); border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 14px; margin: 2px; }
+.dom__x { border: 0; background: none; cursor: pointer; color: var(--graphite); width: 22px; height: 22px; border-radius: 50%; }
+.dom__x:hover { background: var(--mist); color: var(--danger); }
+.secret { display: inline-block; font-size: 17px; letter-spacing: .08em; background: var(--cloud); padding: 8px 12px; border-radius: 8px; margin: 6px 0; word-break: break-all; }
+.enroll-steps { text-align: left; padding-left: 20px; display: grid; gap: 10px; font-size: 15px; }

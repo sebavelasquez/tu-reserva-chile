@@ -33,19 +33,19 @@ function masterKey() {
 
 const aad = (name) => Buffer.from(`${currentTenant().slug}:${name}`);
 
-function encrypt(name, plain) {
+function encrypt(name, plain, aadBuf = aad(name)) {
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', masterKey(), iv);
-  c.setAAD(aad(name));
+  c.setAAD(aadBuf);
   const ct = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]);
   return ['v1', iv.toString('base64'), c.getAuthTag().toString('base64'), ct.toString('base64')].join(':');
 }
 
-function decrypt(name, blob) {
+function decrypt(name, blob, aadBuf = aad(name)) {
   const [v, iv, tag, ct] = String(blob).split(':');
   if (v !== 'v1') throw new Error('Formato de secreto desconocido');
   const d = crypto.createDecipheriv('aes-256-gcm', masterKey(), Buffer.from(iv, 'base64'));
-  d.setAAD(aad(name));
+  d.setAAD(aadBuf);
   d.setAuthTag(Buffer.from(tag, 'base64'));
   return Buffer.concat([d.update(Buffer.from(ct, 'base64')), d.final()]).toString('utf8');
 }
@@ -68,4 +68,8 @@ function setSecret(name, value) {
 /** Para mostrar en el panel sin revelar el secreto: "••••1234". */
 const mask = (v) => (v ? `••••${String(v).slice(-4)}` : '');
 
-module.exports = { getSecret, setSecret, mask, _encrypt: encrypt, _decrypt: decrypt };
+// Secretos de la PLATAFORMA (no de un cliente), p. ej. el 2FA de los superadmins.
+const sealPlatform = (name, plain) => encrypt(name, plain, Buffer.from(`platform:${name}`));
+const openPlatform = (name, blob) => decrypt(name, blob, Buffer.from(`platform:${name}`));
+
+module.exports = { getSecret, setSecret, mask, sealPlatform, openPlatform, _encrypt: encrypt, _decrypt: decrypt };

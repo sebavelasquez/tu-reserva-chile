@@ -70,7 +70,7 @@ function resolveHost(rawHost) {
   const row = pdb.prepare('SELECT t.* FROM domains d JOIN tenants t ON t.id = d.tenant_id WHERE d.domain = ?').get(host);
   if (row) return { type: 'tenant', tenant: toTenant(row) };
   const pd = config.platformDomain;
-  if (host === pd || host === `www.${pd}`) return { type: 'platform' };
+  if (host === pd || host === `www.${pd}` || (!config.isProd && host === 'plataforma.localhost')) return { type: 'platform' };
   const suffixes = [pd, ...(config.isProd ? [] : ['localhost'])];
   for (const suf of suffixes) {
     if (host.endsWith(`.${suf}`)) {
@@ -86,7 +86,7 @@ function resolveHost(rawHost) {
 
 function createTenant(slug, name) {
   if (!SLUG_RE.test(slug)) throw new Error('Identificador inválido: usa minúsculas, números y guiones (máx. 40).');
-  if (['www', 'admin', 'api', 'app', 'panel', 'mail', 'static'].includes(slug)) throw new Error('Identificador reservado.');
+  if (['www', 'admin', 'api', 'app', 'panel', 'mail', 'static', 'plataforma', 'superadmin'].includes(slug)) throw new Error('Identificador reservado.');
   pdb.prepare('INSERT INTO tenants (slug, name) VALUES (?, ?)').run(slug, String(name).slice(0, 120));
   invalidate();
   return getTenantBySlug(slug);
@@ -126,4 +126,18 @@ function bootstrap() {
   }
 }
 
-module.exports = { resolveHost, normalizeHost, getTenantBySlug, listTenants, domainsOf, createTenant, addDomain, removeDomain, setStatus, bootstrap };
+/** Archiva un cliente: lo quita de la plataforma y mueve su base a DATA_DIR/tenants/_archivados. */
+function archiveTenant(slug) {
+  const t = getTenantBySlug(slug);
+  if (!t) throw new Error('No existe el cliente');
+  require('./db').closeTenant(slug);
+  const file = tenantDbFile(slug);
+  const dest = path.join(config.dataDir, 'tenants', '_archivados');
+  fs.mkdirSync(dest, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(file + ext)) fs.renameSync(file + ext, path.join(dest, `${slug}-${stamp}.db${ext}`));
+  pdb.prepare('DELETE FROM tenants WHERE id = ?').run(t.id); // los dominios se borran en cascada
+  return path.basename(dest);
+}
+
+module.exports = { pdb, archiveTenant, resolveHost, normalizeHost, getTenantBySlug, listTenants, domainsOf, createTenant, addDomain, removeDomain, setStatus, bootstrap };

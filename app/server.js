@@ -143,15 +143,22 @@ function createApp() {
     next();
   });
 
-  // ---------- Sitio de la plataforma (tureservachile.cl) ----------
-  app.use((req, res, next) => {
-    if (!req.isPlatform) return next();
-    if (req.path === '/' || req.path === '/index.html') {
-      res.set('Cache-Control', 'no-cache');
-      return res.type('html').send(fs.readFileSync(path.join(PLATFORM_THEME, 'index.html'), 'utf8'));
-    }
-    return express.static(path.join(PLATFORM_THEME, 'public'), { index: false, dotfiles: 'deny' })(req, res, () => res.status(404).type('text').send('No encontrado'));
+  // ---------- Sitio de la plataforma (tureservachile.cl): portada + panel de superadmin ----------
+  const platformRouter = express.Router();
+  platformRouter.use('/api/super', express.json({ limit: '20kb' }), require('./src/superadmin').router);
+  platformRouter.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
+  platformRouter.get('/superadmin', (req, res) => {
+    res.set({ 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
+    res.type('html').send(fs.readFileSync(path.join(PLATFORM_THEME, 'superadmin.html'), 'utf8'));
   });
+  platformRouter.get(['/', '/index.html'], (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.type('html').send(fs.readFileSync(path.join(PLATFORM_THEME, 'index.html'), 'utf8'));
+  });
+  platformRouter.use(express.static(path.join(PLATFORM_THEME, 'public'), { index: false, dotfiles: 'deny' }));
+  platformRouter.use(express.static(path.join(BASE_THEME, 'public'), { index: false, dotfiles: 'deny' })); // css/js comunes
+  platformRouter.use((req, res) => res.status(404).type('text').send('No encontrado'));
+  app.use((req, res, next) => (req.isPlatform ? platformRouter(req, res, next) : next()));
 
   // ---------- Cuerpos de las peticiones (antes de fijar el contexto) ----------
   app.use('/api/webpay/return', express.urlencoded({ extended: false, limit: '10kb' }));
