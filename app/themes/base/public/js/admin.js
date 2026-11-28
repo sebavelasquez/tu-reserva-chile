@@ -83,11 +83,12 @@ document.addEventListener('DOMContentLoaded', () => {
   $('[data-logout]').addEventListener('click', async () => { try { await api('/logout', { method: 'POST' }); } catch { /* */ } csrf = ''; showLogin(); });
 
   // ---------- Navegación ----------
-  const VIEWS = { dashboard, calendar, bookings, cabins, site, payments, rates, extras, messages, settings };
+  const VIEWS = { dashboard, calendar, channels, bookings, cabins, site, payments, rates, extras, messages, settings };
   function go(tab) {
     if (!VIEWS[tab]) tab = 'dashboard';
     $$('[data-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
     history.replaceState(null, '', '#' + tab);
+    panel.onclick = null; // cada vista registra sus propios clics
     panel.innerHTML = '<p class="muted">Cargando…</p>';
     VIEWS[tab]().catch((e) => { panel.innerHTML = `<div class="alert alert--error">${esc(e.message)}</div>`; });
   }
@@ -238,21 +239,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const cellMap = new Map(); // `${cabin}|${date}` -> {type, ref}
     d.bookings.forEach((b) => { for (let x = b.check_in; x < b.check_out; x = addDays(x, 1)) cellMap.set(`${b.cabin_id}|${x}`, { type: b.status, b }); });
     d.blocks.forEach((k) => { for (let x = k.start_date; x < k.end_date; x = addDays(x, 1)) if (!cellMap.has(`${k.cabin_id}|${x}`)) cellMap.set(`${k.cabin_id}|${x}`, { type: 'block', k }); });
+    (d.external || []).forEach((e) => { for (let x = e.start_date; x < e.end_date; x = addDays(x, 1)) if (!cellMap.has(`${e.cabin_id}|${x}`)) cellMap.set(`${e.cabin_id}|${x}`, { type: 'external', e }); });
 
     panel.innerHTML = `
       <div class="ph"><div><h1>Calendario</h1><p>Disponibilidad por alojamiento. Haz clic en dos días libres de una cabaña para bloquear o crear una reserva manual.</p></div>
         <div class="ph__actions"><button class="btn btn--outline btn--sm" data-nav="-28">← Anterior</button><button class="btn btn--outline btn--sm" data-nav="0">Hoy</button><button class="btn btn--outline btn--sm" data-nav="28">Siguiente →</button><button class="btn btn--primary btn--sm" data-act="block">Bloquear fechas</button></div></div>
-      <div class="cal-legend"><span><i></i>Pagada (web)</span><span><i></i>Manual</span><span><i></i>Pago en curso</span><span><i></i>Bloqueada</span></div>
+      <div class="cal-legend"><span><i></i>Pagada (web)</span><span><i></i>Manual</span><span><i></i>Pago en curso</span><span><i></i>Bloqueada</span><span><i></i>Otra plataforma (Airbnb, Booking…)</span></div>
       <div class="cal-admin"><table><thead><tr><th class="cab">${esc(parse(d.from).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }))}</th>
         ${dates.map((x) => { const dt = parse(x); const we = dt.getDay() === 5 || dt.getDay() === 6; return `<th class="${we ? 'we' : ''}${x === today ? ' today' : ''}">${['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sá'][dt.getDay()]}<br>${dt.getDate()}</th>`; }).join('')}</tr></thead>
         <tbody>${d.cabins.map((c) => `<tr><th class="cab">${esc(c.name)}${c.active ? '' : ' <small class="muted">(oculta)</small>'}</th>${dates.map((x) => {
           const m = cellMap.get(`${c.id}|${x}`);
           if (!m) return `<td class="cell" data-cab="${c.id}" data-d="${x}" title="${esc(c.name)} · ${x}"></td>`;
+          if (m.type === 'external') return `<td class="occ occ--external" title="Ocupado en ${esc(m.e.source)}">${x === m.e.start_date || x === d.from ? esc(m.e.source.slice(0, 3)) : ''}</td>`;
           if (m.type === 'block') return `<td class="occ occ--block" data-block="${m.k.id}" title="Bloqueado: ${esc(m.k.reason || '')}">${x === m.k.start_date || x === d.from ? '■' : ''}</td>`;
           return `<td class="occ occ--${esc(m.type)}" data-booking="${m.b.id}" title="${esc(m.b.guest_name)} · ${esc(m.b.code)}">${x === m.b.check_in || x === d.from ? esc(m.b.guest_name.split(' ')[0]) : ''}</td>`;
         }).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="cal-hint" data-cal-hint>Las columnas son noches: una reserva del 10 al 12 ocupa las noches 10 y 11.</p>`;
-    $$('.cal-legend i').forEach((i, n) => { i.style.background = ['var(--navy)', 'var(--teal)', 'var(--sky)', '#bbb'][n]; });
+    $$('.cal-legend i').forEach((i, n) => { i.style.background = ['var(--navy)', 'var(--teal)', 'var(--sky)', '#bbb', '#e0607e'][n]; });
     $$('[data-nav]').forEach((b) => b.addEventListener('click', () => { const n = Number(b.dataset.nav); calFrom = n ? addDays(calFrom, n) : null; calendar(); }));
     $('[data-act="block"]').addEventListener('click', () => blockModal());
     $$('[data-booking]').forEach((td) => td.addEventListener('click', () => bookingModal(Number(td.dataset.booking))));
@@ -287,6 +290,53 @@ document.addEventListener('DOMContentLoaded', () => {
         { label: 'Bloquear', cls: 'btn--primary', onClick: async () => { setTimeout(() => blockModal({ cabinId: cab, start, end })); } },
       ]);
     }));
+  }
+
+  // ---------- Airbnb / Booking (calendarios iCal) ----------
+  async function channels() {
+    const d = await api('/ical');
+    const when = (s) => (s ? new Date(s).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca');
+    panel.innerHTML = `<div class="ph"><div><h1>Airbnb / Booking</h1><p>Sincroniza la disponibilidad con otras plataformas para evitar reservas dobles. Se actualiza sola cada 30–60 minutos.</p></div>
+      <div class="ph__actions"><button class="btn btn--primary" data-sync>Sincronizar ahora</button></div></div>
+      <div class="card"><h2>¿Cómo se conecta?</h2><ol class="howto">
+        <li><strong>De aquí hacia Airbnb/Booking:</strong> copia el <em>enlace para exportar</em> de cada alojamiento y pégalo en Airbnb (Calendario → Disponibilidad → Conectar otro calendario) o en Booking (Calendario → Sincronizar calendarios → Importar).</li>
+        <li><strong>De Airbnb/Booking hacia aquí:</strong> en esas plataformas copia su enlace de <em>exportar</em> (.ics) y agrégalo abajo con "Agregar calendario". Esas fechas quedarán bloqueadas en tu web.</li></ol></div>
+      ${d.cabins.map((c) => `<div class="card"><h2>${esc(c.name)}</h2>
+        <div class="field"><label>Enlace para exportar (pégalo en Airbnb/Booking; es privado)</label>
+          <div class="copy-row"><input readonly value="${esc(c.exportUrl)}" data-copy-src><button type="button" class="btn btn--outline btn--sm" data-copy>Copiar</button><button type="button" class="btn btn--sm btn--danger" data-rotate="${c.id}" title="Genera un enlace nuevo y anula el anterior">Regenerar</button></div></div>
+        <table class="t"><thead><tr><th>Calendario importado</th><th>Enlace</th><th>Última sincronización</th><th>Estado</th><th></th></tr></thead><tbody>
+          ${c.sources.map((s) => `<tr><td>${esc(s.name)}</td><td><small>${esc(s.url)}</small></td><td>${esc(when(s.last_sync))}</td>
+            <td>${s.last_status === 'ok' ? `<span class="st st--paid">OK · ${s.last_count} fechas</span>` : s.last_status ? `<span class="st st--failed" title="${esc(s.last_status)}">Error</span> <small>${esc(s.last_status)}</small>` : '—'}</td>
+            <td><button class="btn btn--danger btn--sm" data-rmsrc="${s.id}">Quitar</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sin calendarios importados.</td></tr>'}
+        </tbody></table>
+        <button class="btn btn--outline btn--sm" data-addsrc="${c.id}" data-name="${esc(c.name)}">Agregar calendario</button></div>`).join('')}`;
+    panel.onclick = async (e) => {
+      const t = e.target;
+      if (t.closest('[data-copy]')) {
+        const inp = t.closest('.copy-row').querySelector('[data-copy-src]');
+        try { await navigator.clipboard.writeText(inp.value); toast('Enlace copiado'); } catch { inp.select(); toast('Selecciona y copia el enlace', true); }
+      } else if (t.closest('[data-rotate]')) {
+        if (!confirm('¿Generar un enlace nuevo? El anterior dejará de funcionar y tendrás que actualizarlo en Airbnb/Booking.')) return;
+        await api('/ical/rotate/' + t.closest('[data-rotate]').dataset.rotate, { method: 'POST', body: {} }); toast('Enlace regenerado'); channels();
+      } else if (t.closest('[data-rmsrc]')) {
+        if (!confirm('¿Quitar este calendario? Sus fechas dejarán de estar bloqueadas.')) return;
+        await api('/ical/sources/' + t.closest('[data-rmsrc]').dataset.rmsrc, { method: 'DELETE' }); toast('Calendario quitado'); channels();
+      } else if (t.closest('[data-sync]')) {
+        t.classList.add('is-loading');
+        try { const r = await api('/ical/sync', { method: 'POST', body: {} }); const bad = r.results.filter((x) => !x.ok); toast(bad.length ? `${bad.length} calendario(s) con error` : 'Calendarios sincronizados', !!bad.length); channels(); } catch (err) { toast(err.message, true); }
+      } else if (t.closest('[data-addsrc]')) {
+        const b = t.closest('[data-addsrc]');
+        openModal(`Agregar calendario · ${b.dataset.name}`, `<div class="grid2">
+          <div class="field"><label>Plataforma</label><input name="name" list="ical-names" maxlength="40" value="Airbnb"><datalist id="ical-names"><option>Airbnb</option><option>Booking.com</option><option>Expedia</option><option>Vrbo</option><option>Google Calendar</option></datalist></div>
+          <div class="field full"><label>Enlace .ics (exportar) de esa plataforma</label><input name="url" placeholder="https://www.airbnb.cl/calendar/ical/…ics"></div></div>`, [
+          { label: 'Cancelar' },
+          { label: 'Agregar y sincronizar', cls: 'btn--primary', onClick: async () => {
+            const r = await api('/ical/sources', { method: 'POST', body: { cabinId: Number(b.dataset.addsrc), name: val('name'), url: val('url') } });
+            toast(r.result.ok ? `Listo: ${r.result.count} fechas importadas` : `Agregado, pero falló la lectura: ${r.result.error}`, !r.result.ok); channels();
+          } },
+        ]);
+      }
+    };
   }
 
   // ---------- Reservas ----------

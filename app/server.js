@@ -16,6 +16,7 @@ const { db } = require('./src/db');
 const { getContent, themeCss } = require('./src/content');
 const { siteVars } = require('./src/site-render');
 const { testModeActive } = require('./src/payment-config');
+const ical = require('./src/ical');
 
 const BASE_THEME = path.join(__dirname, 'themes', 'base');
 const PLATFORM_THEME = path.join(__dirname, 'themes', 'platform');
@@ -265,6 +266,20 @@ function createApp() {
     uploadStatic.get(dir)(req, res, (err) => (err ? res.status(404).end() : next()));
   });
 
+  // Calendario iCal de cada alojamiento para Airbnb/Booking: /ical/<alojamiento>-<token>.ics (enlace secreto)
+  app.get('/ical/:file', (req, res, next) => {
+    const m = /^([a-z0-9-]{1,60})-([A-Za-z0-9_-]{24})\.ics$/.exec(String(req.params.file));
+    if (!m) return next();
+    const cabin = core.getCabinBySlug(m[1]);
+    const row = cabin && db.prepare('SELECT ical_token FROM cabins WHERE id = ?').get(cabin.id);
+    const a = Buffer.from(m[2]);
+    const b = Buffer.from((row && row.ical_token) || '');
+    if (!cabin || a.length !== b.length || !require('node:crypto').timingSafeEqual(a, b)) return res.status(404).type('text').send('No encontrado');
+    ical.syncDue(60); // aprovecha la visita de Airbnb/Booking para actualizar (no se espera)
+    res.set({ 'Cache-Control': 'no-cache', 'Content-Disposition': `inline; filename="${cabin.slug}.ics"` });
+    res.type('text/calendar; charset=utf-8').send(ical.buildIcs(`${cabin.name} · ${req.tenant.name}`, ical.exportRanges(cabin.id), req.get('host')));
+  });
+
   app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${req.siteUrl}/sitemap.xml\n`));
   app.get('/sitemap.xml', (req, res) => {
     const urls = [...Object.keys(PAGES).filter((p) => !SITEMAP_SKIP.has(p)), ...core.listCabins().map((c) => `/cabanas/${c.slug}`)];
@@ -292,6 +307,7 @@ function housekeeping() {
       runWithTenant(t, () => {
         core.expirePending();
         db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
+        ical.syncDue(60).catch(() => {});
       });
     } catch (e) { console.error(`[limpieza] ${t.slug}:`, e.message); }
   }

@@ -11,6 +11,7 @@ const mail = require('../mail');
 const mercadopago = require('../mercadopago');
 const { COUNTRIES, isCountry } = require('../countries');
 const { getContent } = require('../content');
+const ical = require('../ical');
 
 const router = express.Router();
 
@@ -61,7 +62,8 @@ router.get('/cabins/:slug', (req, res) => {
   res.json(publicCabin(c));
 });
 
-router.get('/cabins/:slug/occupied', (req, res) => {
+router.get('/cabins/:slug/occupied', async (req, res) => {
+  await ical.syncDueWithin(3000); // trae lo último de Airbnb/Booking (máx. 3 s de espera)
   const c = core.getCabinBySlug(String(req.params.slug));
   if (!c || !c.active) return res.status(404).json({ error: 'No encontrado' });
   core.expirePending();
@@ -76,7 +78,8 @@ router.get('/extras', (req, res) => {
 });
 
 /** Búsqueda: disponibilidad + cotización de todas las cabañas. */
-router.get('/availability', (req, res) => {
+router.get('/availability', async (req, res) => {
+  await ical.syncDueWithin(3000);
   const { checkIn, checkOut } = req.query;
   const guests = Number(req.query.guests || 2);
   core.expirePending();
@@ -165,6 +168,7 @@ router.post('/bookings', bookingLimiter, async (req, res) => {
     ? Math.min(72, Math.max(1, Number(settings.transfer_hours || 24))) * 60
     : Math.min(60, Math.max(10, Number(settings.hold_minutes || 25)));
   let booking;
+  await ical.syncDueWithin(6000, 15); // antes de cobrar, revisa calendarios externos recientes
   try {
     core.expirePending();
     // Bloque síncrono + transacción: chequeo de disponibilidad e inserción son atómicos.

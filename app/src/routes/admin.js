@@ -15,6 +15,7 @@ const webpay = require('../webpay');
 const mercadopago = require('../mercadopago');
 const { sendConfirmation } = require('./payments');
 const mail = require('../mail');
+const ical = require('../ical');
 const { getSecret, setSecret, mask } = require('../secrets');
 const { webpayConfig, mpConfig, allowTest, testModeActive } = require('../payment-config');
 const { isValidDate, addDays, diffDays, todayChile } = require('../dates');
@@ -207,7 +208,56 @@ router.get('/calendar', (req, res) => {
   const bookings = db.prepare(`SELECT id, cabin_id, code, check_in, check_out, guest_name, status, guests FROM bookings
      WHERE status IN ('paid','manual','pending') AND (status != 'pending' OR expires_at > ?) AND check_in < ? AND check_out > ?`).all(now, to, from);
   const blocks = db.prepare('SELECT * FROM blocks WHERE start_date < ? AND end_date > ?').all(to, from);
-  res.json({ from, to, days, cabins, bookings, blocks });
+  const external = db.prepare(`SELECT e.id, e.cabin_id, e.start_date, e.end_date, s.name AS source FROM ical_events e JOIN ical_sources s ON s.id = e.source_id
+    WHERE e.start_date < ? AND e.end_date > ?`).all(to, from);
+  res.json({ from, to, days, cabins, bookings, blocks, external });
+});
+
+// ---------- Sincronización de calendarios (Airbnb, Booking… vía iCal) ----------
+const maskUrl = (u) => { try { const x = new URL(u); return `${x.host}${x.pathname.length > 18 ? x.pathname.slice(0, 14) + '…' : x.pathname}`; } catch { return '—'; } };
+router.get('/ical', (req, res) => {
+  const base = `${req.siteUrl}/ical/`;
+  const cabins = core.listCabins({ includeInactive: true }).map((c) => ({
+    id: c.id, name: c.name,
+    exportUrl: `${base}${c.slug}-${ical.cabinToken(c.id)}.ics`,
+    sources: db.prepare('SELECT id, name, url, last_sync, last_status, last_count FROM ical_sources WHERE cabin_id = ? ORDER BY id').all(c.id)
+      .map((s) => ({ ...s, url: maskUrl(s.url) })),
+  }));
+  res.json({ cabins });
+});
+
+router.post('/ical/sources', async (req, res) => {
+  const p = z.object({ cabinId: z.coerce.number().int().positive(), name: z.string().trim().min(2).max(40), url: z.string().trim().max(1000) }).safeParse(req.body);
+  if (!p.success) return bad(res, p);
+  if (!core.getCabinById(p.data.cabinId)) return res.status(404).json({ error: 'Alojamiento no existe' });
+  if (db.prepare('SELECT COUNT(*) AS n FROM ical_sources WHERE cabin_id = ?').get(p.data.cabinId).n >= 6) return res.status(409).json({ error: 'Máximo 6 calendarios por alojamiento.' });
+  try { await ical.assertSafeUrl(p.data.url); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const r = db.prepare('INSERT INTO ical_sources (cabin_id, name, url) VALUES (?, ?, ?)').run(p.data.cabinId, p.data.name, p.data.url);
+  const source = db.prepare('SELECT * FROM ical_sources WHERE id = ?').get(Number(r.lastInsertRowid));
+  const result = await ical.syncSource(source);
+  audit(req.admin.email, 'ical.source.add', { cabinId: p.data.cabinId, name: p.data.name, ok: result.ok }, req.ip);
+  res.json({ ok: true, result });
+});
+
+router.delete('/ical/sources/:id', (req, res) => {
+  db.prepare('DELETE FROM ical_sources WHERE id = ?').run(Number(req.params.id)); // sus eventos se borran en cascada
+  audit(req.admin.email, 'ical.source.delete', { id: req.params.id }, req.ip);
+  res.json({ ok: true });
+});
+
+router.post('/ical/sync', async (req, res) => {
+  const sources = db.prepare('SELECT * FROM ical_sources').all();
+  const results = [];
+  for (const s of sources) results.push({ name: s.name, ...(await ical.syncSource(s)) });
+  res.json({ ok: true, results });
+});
+
+router.post('/ical/rotate/:cabinId', (req, res) => {
+  const id = Number(req.params.cabinId);
+  if (!core.getCabinById(id)) return res.status(404).json({ error: 'No existe' });
+  ical.cabinToken(id, { rotate: true });
+  audit(req.admin.email, 'ical.token.rotate', { cabinId: id }, req.ip);
+  res.json({ ok: true });
 });
 
 router.post('/blocks', (req, res) => {

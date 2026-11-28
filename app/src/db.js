@@ -124,6 +124,21 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS content (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ical_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cabin_id INTEGER NOT NULL REFERENCES cabins(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  last_sync TEXT, last_status TEXT, last_count INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS ical_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_id INTEGER NOT NULL REFERENCES ical_sources(id) ON DELETE CASCADE,
+  cabin_id INTEGER NOT NULL REFERENCES cabins(id) ON DELETE CASCADE,
+  uid TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL, summary TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ical_events_cabin ON ical_events(cabin_id, start_date, end_date);
 CREATE TABLE IF NOT EXISTS secrets (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,6 +187,7 @@ function tenantDb(slug) {
   addColumn(d, 'bookings', 'guest_country', 'TEXT');
   addColumn(d, 'bookings', 'payment_method', "TEXT NOT NULL DEFAULT 'webpay'");
   addColumn(d, 'bookings', 'mp_payment_id', 'TEXT');
+  addColumn(d, 'cabins', 'ical_token', 'TEXT');
   cache.set(slug, d);
   return d;
 }

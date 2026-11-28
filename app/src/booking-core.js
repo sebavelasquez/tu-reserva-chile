@@ -57,8 +57,10 @@ function isAvailable(cabinId, checkIn, checkOut, { ignoreBookingId = null } = {}
        AND (? IS NULL OR id != ?)
      LIMIT 1`).get(cabinId, now, checkOut, checkIn, ignoreBookingId, ignoreBookingId);
   if (b) return false;
-  const k = db.prepare(`SELECT 1 FROM blocks WHERE cabin_id = ? AND start_date < ? AND end_date > ? LIMIT 1`)
-    .get(cabinId, checkOut, checkIn);
+  // Bloqueos manuales y fechas ocupadas en otras plataformas (Airbnb, Booking… vía iCal)
+  const k = db.prepare(`SELECT 1 FROM blocks WHERE cabin_id = ? AND start_date < ? AND end_date > ?
+     UNION ALL SELECT 1 FROM ical_events WHERE cabin_id = ? AND start_date < ? AND end_date > ? LIMIT 1`)
+    .get(cabinId, checkOut, checkIn, cabinId, checkOut, checkIn);
   return !k;
 }
 
@@ -69,8 +71,9 @@ function occupiedNights(cabinId, from, to) {
   const bookings = db.prepare(`SELECT check_in, check_out FROM bookings
      WHERE cabin_id = ? AND status IN ${OCCUPYING} AND (status != 'pending' OR expires_at > ?)
        AND check_in < ? AND check_out > ?`).all(cabinId, now, to, from);
-  const blocks = db.prepare('SELECT start_date AS check_in, end_date AS check_out FROM blocks WHERE cabin_id = ? AND start_date < ? AND end_date > ?')
-    .all(cabinId, to, from);
+  const blocks = db.prepare(`SELECT start_date AS check_in, end_date AS check_out FROM blocks WHERE cabin_id = ? AND start_date < ? AND end_date > ?
+     UNION ALL SELECT start_date, end_date FROM ical_events WHERE cabin_id = ? AND start_date < ? AND end_date > ?`)
+    .all(cabinId, to, from, cabinId, to, from);
   for (const r of [...bookings, ...blocks]) {
     for (const n of nightsBetween(r.check_in < from ? from : r.check_in, r.check_out > to ? to : r.check_out)) set.add(n);
   }

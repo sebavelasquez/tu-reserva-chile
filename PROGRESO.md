@@ -23,8 +23,9 @@
 - **Correos por cliente:** remitente con nombre del alojamiento, *responder a* su email, colores de su marca, botón "Enviar correo de prueba" en Ajustes.
 - `src/`: config, platform, tenancy, db, seed (genérico), booking-core, webpay, mercadopago, mail, auth, countries, routes/{public,payments,admin}.
 - **Superadmin (F4):** `/superadmin` sólo en el dominio de la plataforma (`tureservachile.cl`; en dev `http://plataforma.localhost:3000/superadmin`, credenciales en .env SUPER_ADMIN_*). Login + 2FA TOTP obligatorio (`src/totp.js`, secreto cifrado con SECRETS_KEY). Crear clientes, dominios, admin con contraseña temporal, suspender/reactivar, descargar respaldo (.db), archivar (mueve la base a `tenants/_archivados`). Tablas en platform.db: superadmins, super_sessions, platform_audit. Crear cuenta: `npm run superadmin -- <email> <pass>`. Sólo útil en modo multi (no en los despliegues single de Hostinger).
+- **Airbnb/Booking (iCal, F7 parcial):** `src/ical.js`. Exporta `/ical/<alojamiento>-<token>.ics` (token secreto por alojamiento, regenerable; sin datos de huéspedes; incluye reservas, bloqueos e importados). Importa .ics externos (tablas `ical_sources`/`ical_events`) que bloquean disponibilidad. Sincroniza al consultar disponibilidad (espera máx. 3 s), antes de crear reservas (máx. 6 s), cuando Airbnb/Booking leen el .ics y en la limpieza periódica. Protección SSRF (https, sin IPs privadas, 2 MB, 15 s). Panel → pestaña "Airbnb / Booking"; en Calendario se ven en rosado.
 - Scripts: `npm run tenant -- list|create|add-domain|remove-domain|suspend|activate`, `npm run create-admin -- <cliente> <email> <pass>`.
-- Pruebas: `npm test` (26: reservas, aislamiento, fotos, Mi sitio, credenciales cifradas y superadmin). Dev: preview "conguillio" → http://localhost:3000 (Conguillío, admin en .env ADMIN_*) y http://demo.localhost:3000 (Hostal Demo con tema genérico, admin en .env DEMO_ADMIN_*).
+- Pruebas: `npm test` (30: reservas, aislamiento, fotos, Mi sitio, credenciales cifradas, superadmin e iCal). Dev: preview "conguillio" → http://localhost:3000 (Conguillío, admin en .env ADMIN_*) y http://demo.localhost:3000 (Hostal Demo con tema genérico, admin en .env DEMO_ADMIN_*).
 
 ## Decisiones
 - Precios siempre calculados en servidor; extras por id+cantidad.
@@ -46,6 +47,7 @@
 
 ## Historial
 - 2026-11-27 · v1: sitio completo, reservas, Webpay integración probado OK, panel admin, seguridad, 7 pruebas.
+- 2026-11-28 · Sincronización iCal con Airbnb/Booking (exportar/importar, panel, SSRF). 30 pruebas OK.
 - 2026-11-28 · F4 (superadmin con 2FA) + redirecciones 301 de Wix. 26 pruebas OK. Siguiente: F5 (infra: VPS o probar dominios aparcados en Hostinger con tureservachile.cl) / F7 (sincronizar calendario con Airbnb/Booking por iCal).
 - 2026-11-27 · F3 (pagos y correos por cliente): credenciales cifradas por cliente en panel → Pagos, modos de prueba controlados, correos con marca + correo de prueba. 21 pruebas OK. Siguiente: primer despliegue de prueba en Hostinger (F5 parcial) o F4 superadmin.
 - 2026-11-27 · F2 (temas y contenido): tema base genérico + Mi sitio + biblioteca de fotos + crear alojamientos; Conguillío movido a diseño a medida (sin cambios visibles). 18 pruebas OK. Siguiente: F3 (credenciales de pago y correos por cliente) o primer despliegue de prueba en Hostinger.
