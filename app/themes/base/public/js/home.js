@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   try {
     const extras = await api('/api/extras');
-    const promo = extras.find((e) => e.is_promo);
+    const today = window.CC.todayStr();
+    const promo = extras.find((e) => e.is_promo && (!e.valid_to || e.valid_to >= today)); // sólo promos vigentes
     if (promo) {
       const box = $('[data-promo]');
       $('[data-promo-title]', box).textContent = promo.name.replace(/^Promo:\s*/i, '');

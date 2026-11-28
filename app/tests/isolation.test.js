@@ -305,3 +305,26 @@ test('cambiar email de acceso: pide contraseña, no repite emails y cierra la se
   assert.equal((await req('hostaldemo.cl', 'POST', '/api/admin/login', { body: { email: 'otro@demo.test', password: PW } })).status, 401);
   assert.equal((await req('hostaldemo.cl', 'POST', '/api/admin/login', { body: { email: 'nuevo@demo.test', password: PW } })).status, 200);
 });
+
+test('Mi sitio: el tema genérico edita todo; un diseño a medida sólo lo que usa', async () => {
+  const s = await loginDemo();
+  const demo = await req('hostaldemo.cl', 'GET', '/api/admin/content', { cookie: s.cookie });
+  assert.equal(demo.json.editable, null);
+  const l = await req('cabanasconguillio.com', 'POST', '/api/admin/login', { body: { email: 'admin@conguillio.test', password: PW } });
+  const cong = await req('cabanasconguillio.com', 'GET', '/api/admin/content', { cookie: l.headers['set-cookie'][0].split(';')[0] });
+  assert.equal(cong.json.tenant.custom, true);
+  assert.ok(Array.isArray(cong.json.editable.keys));
+  assert.ok(!cong.json.editable.keys.includes('intro'), 'la bienvenida genérica no aplica a un diseño a medida');
+});
+
+test('extras: aceptan una foto subida desde el panel', async () => {
+  const s = await loginDemo();
+  const up = await rawReq('hostaldemo.cl', '/api/admin/media', PNG, { ...s, type: 'image/png' });
+  const body = { name: 'Tinaja promo', description: 'Prueba', price: 1, compare_price: 35000, pricing: 'per_stay', max_qty: 1, min_nights: 3, valid_from: null, valid_to: null, is_promo: true, active: true, sort: 0, image: up.json.url };
+  const ok = await req('hostaldemo.cl', 'POST', '/api/admin/extras', { ...s, body });
+  assert.equal(ok.status, 200);
+  const bad = await req('hostaldemo.cl', 'POST', '/api/admin/extras', { ...s, body: { ...body, image: 'https://otro.sitio/x.png' } });
+  assert.equal(bad.status, 400);
+  const pub = await req('hostaldemo.cl', 'GET', '/api/extras');
+  assert.ok(pub.json.some((e) => e.image === up.json.url && e.is_promo));
+});

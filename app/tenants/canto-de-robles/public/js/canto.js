@@ -1,7 +1,31 @@
 /* Canto de Robles — fotos en el visor sin salir de la página y carruseles de fotos */
 document.addEventListener('DOMContentLoaded', () => {
   'use strict';
-  const { $, $$, api, lightbox, reduceMotion } = window.CC;
+  const { $, $$, api, esc, clp, fmtShort, todayStr, lightbox, reduceMotion } = window.CC;
+
+  // Promo destacada junto al precio: la primera promo activa y vigente (Panel → Extras y promos)
+  const promoBox = $('[data-promo]');
+  if (promoBox) {
+    api('/api/extras').then((list) => {
+      const today = todayStr();
+      const p = list.find((e) => e.is_promo && (!e.valid_to || e.valid_to >= today));
+      if (!p) return;
+      const per = { per_stay: '', per_night: ' por noche', nightly_qty: ' por noche' }[p.pricing] || '';
+      const cond = [
+        p.min_nights > 1 ? `Reservando ${p.min_nights} noches o más` : '',
+        p.valid_from && p.valid_from > today ? `llegadas desde el ${fmtShort(p.valid_from)}` : '',
+        p.valid_to ? `llegadas hasta el ${fmtShort(p.valid_to)}` : '',
+      ].filter(Boolean).join(' · ');
+      promoBox.classList.toggle('cr-promo--noimg', !p.image);
+      promoBox.innerHTML = `${p.image ? `<img class="cr-promo__img" src="${esc(p.image)}" alt="" loading="lazy">` : ''}
+        <div><span class="cr-promo__tag">🎁 Promoción</span>
+        <p class="cr-promo__title">${esc(p.name.replace(/^Promo:\s*/i, ''))}</p>
+        ${p.description ? `<p class="cr-promo__desc">${esc(p.description)}</p>` : ''}
+        <p class="cr-promo__price">${p.compare_price ? `<del>${clp(p.compare_price)}</del>` : ''}<strong>${clp(p.price)}</strong>${per}</p>
+        <p class="cr-promo__cond">${esc(cond ? cond[0].toUpperCase() + cond.slice(1) + '. ' : '')}Se agrega al reservar.</p></div>`;
+      promoBox.hidden = false;
+    }).catch(() => {});
+  }
 
   // Galería de la portada: abre las fotos de la cabaña en el visor (el enlace a La Cabaña queda de respaldo sin JS)
   $$('[data-cabin-gallery]').forEach((box) => {

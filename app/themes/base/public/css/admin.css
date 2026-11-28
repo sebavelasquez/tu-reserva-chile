@@ -113,7 +113,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .toast.is-error { background: var(--danger); }
 
 @media (max-width: 900px) {
-  .app { grid-template-columns: minmax(0, 1fr); } /* minmax: la barra de pestañas no ensancha la página */
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; } /* minmax: la barra de pestañas no ensancha la página */
   .side { position: static; height: auto; flex-direction: column; }
   .side__nav { grid-auto-flow: column; overflow-x: auto; grid-auto-columns: max-content; }
   .side__foot { flex-direction: row; display: flex; align-items: center; justify-content: space-between; }
@@ -168,3 +168,45 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .copy-row { display: flex; gap: 8px; align-items: center; }
 .copy-row input { flex: 1; min-width: 0; font-size: 13px; }
 .howto { padding-left: 20px; display: grid; gap: 8px; margin: 0; }
+
+/* Ayudas ⓘ junto a las etiquetas */
+.info { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; border-radius: 50%; border: 1.5px solid var(--blue); background: #fff; color: var(--blue); font: italic 700 13px/1 Georgia, serif; cursor: pointer; vertical-align: middle; padding: 0; }
+.info:hover, .info[aria-expanded="true"] { background: var(--blue); color: #fff; }
+.info__tip { display: block; margin: 8px 0 2px; padding: 10px 12px; border-radius: 10px; background: #eef5fd; border-left: 4px solid var(--blue); color: var(--ink); font-size: 14px; font-weight: 400; line-height: 1.45; }
+.chk .info__tip { flex-basis: 100%; }
+.chk:has(.info__tip:not([hidden])) { flex-wrap: wrap; }
+
+/* Calendario: selector de vista */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.seg button { border: 0; background: none; padding: 8px 14px; font-weight: 700; cursor: pointer; color: var(--graphite); }
+.seg button.is-on { background: var(--navy); color: #fff; }
+
+/* Calendario mensual */
+.cal-month { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.cal-month__head, .cal-month__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-month__head div { padding: 8px; text-align: center; font-weight: 800; font-size: 13px; color: var(--graphite); text-transform: uppercase; letter-spacing: .04em; background: var(--mist); }
+.cal-day { min-height: 104px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); padding: 6px 0 8px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; background: #fff; text-align: left; font: inherit; color: inherit; }
+.cal-day:nth-child(7n + 1) { border-left: 0; }
+.cal-day:hover { background: #f4f8fd; }
+.cal-day.is-we { background: #fafbfc; }
+.cal-day.is-out { opacity: .45; }
+.cal-day.is-sel { background: #dcebfb; }
+.cal-day__n { padding: 0 8px; font-weight: 800; font-size: 15px; }
+.cal-day.is-today .cal-day__n span { background: var(--blue); color: #fff; border-radius: 999px; padding: 1px 8px; }
+.cal-day__out { padding: 0 8px; font-size: 12px; color: var(--graphite); }
+.cal-chip { display: block; margin: 0 -1px; padding: 3px 8px; font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 0; text-align: left; cursor: pointer; min-height: 22px; }
+.cal-chip.is-start { margin-left: 6px; border-radius: 8px 0 0 8px; }
+.cal-chip.is-end { margin-right: 6px; border-radius: 0 8px 8px 0; }
+.cal-chip.is-start.is-end { border-radius: 8px; }
+.cal-chip--paid { background: var(--navy); }
+.cal-chip--manual { background: var(--teal); }
+.cal-chip--pending { background: var(--sky); color: var(--ink); }
+.cal-chip--block { background: #9aa3ad; }
+.cal-chip--external { background: #e0607e; }
+.cal-day__free { padding: 0 8px; font-size: 12px; color: #2e8b57; font-weight: 700; }
+@media (max-width: 700px) {
+  .cal-day { min-height: 70px; }
+  .cal-chip { font-size: 11px; padding: 2px 4px; min-height: 18px; }
+  .cal-day__out, .cal-day__free { display: none; }
+}
+

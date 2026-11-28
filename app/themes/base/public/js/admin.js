@@ -31,6 +31,18 @@ document.addEventListener('DOMContentLoaded', () => {
     toast.t = setTimeout(() => { t.hidden = true; }, 3500);
   }
 
+  // ---------- Ayudas ⓘ: un botón junto a la etiqueta que muestra una explicación corta ----------
+  const info = (text) => `<button type="button" class="info" data-info aria-label="¿Qué es esto?" aria-expanded="false">i</button><span class="info__tip" role="note" hidden>${esc(text)}</span>`;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-info]');
+    if (!b) return;
+    e.preventDefault(); // dentro de un <label>: no activar el campo
+    const tip = b.nextElementSibling;
+    const open = tip.hidden;
+    tip.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+  });
+
   // ---------- Modal ----------
   const modal = $('[data-modal]');
   function openModal(title, bodyHtml, buttons = []) {
@@ -89,6 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $$('[data-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
     history.replaceState(null, '', '#' + tab);
     panel.onclick = null; // cada vista registra sus propios clics
+    panel.onkeydown = null;
     panel.innerHTML = '<p class="muted">Cargando…</p>';
     VIEWS[tab]().catch((e) => { panel.innerHTML = `<div class="alert alert--error">${esc(e.message)}</div>`; });
   }
@@ -229,8 +242,137 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ---------- Calendario ----------
+  let calView = localStorage.getItem('calView') === 'timeline' ? 'timeline' : 'month';
+  const viewSwitch = () => `<div class="seg" role="group" aria-label="Vista del calendario"><button type="button" data-view-btn="month" class="${calView === 'month' ? 'is-on' : ''}">Mes</button><button type="button" data-view-btn="timeline" class="${calView === 'timeline' ? 'is-on' : ''}">Línea de tiempo</button></div>`;
+  const bindViewSwitch = () => $$('[data-view-btn]').forEach((b) => b.addEventListener('click', () => { calView = b.dataset.viewBtn; localStorage.setItem('calView', calView); calendar(); }));
+  const CAL_COLORS = ['var(--navy)', 'var(--teal)', 'var(--sky)', '#9aa3ad', '#e0607e'];
+  const calLegend = () => `<div class="cal-legend"><span><i></i>Pagada (web)</span><span><i></i>Manual</span><span><i></i>Pago en curso</span><span><i></i>Bloqueada</span><span><i></i>Otra plataforma (Airbnb, Booking…)</span></div>`;
+  const paintLegend = () => $$('.cal-legend i').forEach((i, n) => { i.style.background = CAL_COLORS[n]; });
+
+  function blockInfo(k, cabins) {
+    openModal('Fechas bloqueadas', `<dl class="dl"><dt>Alojamiento</dt><dd>${esc(cabins.find((c) => c.id === k.cabin_id)?.name)}</dd><dt>Noches</dt><dd>${esc(dshort(k.start_date))} → ${esc(dshort(k.end_date))} (salida)</dd><dt>Motivo</dt><dd>${esc(k.reason || '—')}</dd></dl>`, [
+      { label: 'Eliminar bloqueo', cls: 'btn--danger', onClick: async () => { if (!confirm('¿Eliminar el bloqueo? Esas fechas quedarán disponibles en la web.')) return true; await api('/blocks/' + k.id, { method: 'DELETE' }); toast('Bloqueo eliminado'); refresh(); } },
+      { label: 'Cerrar', cls: 'btn--primary' },
+    ]);
+  }
+  function externalInfo(e, cabins) {
+    openModal(`Ocupado en ${e.source}`, `<dl class="dl"><dt>Alojamiento</dt><dd>${esc(cabins.find((c) => c.id === e.cabin_id)?.name)}</dd><dt>Noches</dt><dd>${esc(dshort(e.start_date))} → ${esc(dshort(e.end_date))} (salida)</dd></dl>
+      <p class="muted">Estas fechas vienen del calendario de ${esc(e.source)} y se actualizan solas. Para cambiarlas, hazlo en ${esc(e.source)}.</p>`, [{ label: 'Cerrar', cls: 'btn--primary' }]);
+  }
+  /** Al terminar de elegir noches: reserva manual o bloqueo. */
+  function rangeChoice(cabinId, start, end, cabins) {
+    const name = cabinId ? cabins.find((c) => c.id === cabinId).name : 'Fechas elegidas';
+    openModal(`${name}: ${diffDays(start, end)} noche(s)`, `<p>Del <strong>${esc(dshort(start))}</strong> al <strong>${esc(dshort(end))}</strong> (día de salida). ¿Qué quieres hacer?</p>`, [
+      { label: 'Cancelar', onClick: async () => { $$('.sel, .is-sel').forEach((x) => x.classList.remove('sel', 'is-sel')); } },
+      { label: 'Reserva manual', onClick: async () => { setTimeout(() => manualModal({ cabinId, start, end })); } },
+      { label: 'Bloquear', cls: 'btn--primary', onClick: async () => { setTimeout(() => blockModal({ cabinId, start, end })); } },
+    ]);
+  }
+
+  // Vista mensual: un cuadro por día; cada barra de color es una noche ocupada.
+  let calMonth = null;
+  let calCabin = '';
+  async function calendarMonth() {
+    if (!calMonth) calMonth = todayStr().slice(0, 8) + '01';
+    const first = parse(calMonth);
+    const gridStart = addDays(calMonth, -((first.getDay() + 6) % 7));
+    const d = await api(`/calendar?from=${gridStart}&days=42`);
+    const today = todayStr();
+    const single = d.cabins.length === 1;
+    if (single) calCabin = String(d.cabins[0].id);
+    if (calCabin && !d.cabins.some((c) => String(c.id) === calCabin)) calCabin = '';
+    const shown = d.cabins.filter((c) => !calCabin || String(c.id) === calCabin);
+    const cabName = (id) => d.cabins.find((c) => c.id === id)?.name || '';
+    const nights = new Map(); // fecha → [{type, label, cabin, start, end, ref}]
+    const outs = new Map(); // fecha → nombres que salen ese día
+    const add = (x, item) => { if (!nights.has(x)) nights.set(x, []); nights.get(x).push(item); };
+    const shownIds = new Set(shown.map((c) => c.id));
+    d.bookings.filter((b) => shownIds.has(b.cabin_id)).forEach((b) => {
+      for (let x = b.check_in; x < b.check_out; x = addDays(x, 1)) add(x, { type: b.status, label: b.guest_name.split(' ')[0], cabin: b.cabin_id, start: b.check_in, end: b.check_out, ref: { booking: b.id } });
+      if (!outs.has(b.check_out)) outs.set(b.check_out, []);
+      outs.get(b.check_out).push(b.guest_name.split(' ')[0]);
+    });
+    d.blocks.filter((k) => shownIds.has(k.cabin_id)).forEach((k) => { for (let x = k.start_date; x < k.end_date; x = addDays(x, 1)) add(x, { type: 'block', label: k.reason || 'Bloqueado', cabin: k.cabin_id, start: k.start_date, end: k.end_date, ref: { block: k.id } }); });
+    (d.external || []).filter((e) => shownIds.has(e.cabin_id)).forEach((e) => { for (let x = e.start_date; x < e.end_date; x = addDays(x, 1)) add(x, { type: 'external', label: e.source, cabin: e.cabin_id, start: e.start_date, end: e.end_date, ref: { external: e.id } }); });
+
+    const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+    const monthKey = calMonth.slice(0, 7);
+    const title = first.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
+    panel.innerHTML = `
+      <div class="ph"><div><h1>Calendario</h1><p>Cada barra de color es una noche ocupada. Toca una reserva para ver el detalle, o toca un día libre para bloquearlo o anotar una reserva.</p></div>
+        <div class="ph__actions">${viewSwitch()}<button class="btn btn--primary btn--sm" data-act="block">Bloquear fechas</button></div></div>
+      <div class="toolbar cal-toolbar">
+        <button class="btn btn--outline btn--sm" data-mnav="-1" aria-label="Mes anterior">← Anterior</button>
+        <h2 class="cal-title">${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h2>
+        <button class="btn btn--outline btn--sm" data-mnav="1" aria-label="Mes siguiente">Siguiente →</button>
+        <button class="btn btn--outline btn--sm" data-mnav="0">Hoy</button>
+        ${single ? '' : `<select class="input" data-cal-cabin aria-label="Alojamiento"><option value="">Todos los alojamientos</option>${d.cabins.map((c) => `<option value="${c.id}" ${String(c.id) === calCabin ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`}
+      </div>
+      ${calLegend()}
+      <div class="cal-month">
+        <div class="cal-month__head">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((x) => `<div>${x}</div>`).join('')}</div>
+        <div class="cal-month__grid">${days.map((x) => {
+          const dt = parse(x);
+          const items = (nights.get(x) || []).sort((a, b) => a.cabin - b.cabin);
+          const weekStart = dt.getDay() === 1;
+          const cls = ['cal-day', x.slice(0, 7) !== monthKey ? 'is-out' : '', x === today ? 'is-today' : '', dt.getDay() === 0 || dt.getDay() === 6 ? 'is-we' : ''].join(' ');
+          const chips = items.map((it) => {
+            const isStart = x === it.start || weekStart;
+            const isEnd = addDays(x, 1) === it.end || dt.getDay() === 0;
+            const text = isStart ? `${calCabin || single ? '' : cabName(it.cabin) + ': '}${it.label}` : '';
+            const data = it.ref.booking ? `data-booking="${it.ref.booking}"` : it.ref.block ? `data-block="${it.ref.block}"` : `data-external="${it.ref.external}"`;
+            return `<span class="cal-chip cal-chip--${esc(it.type)}${isStart ? ' is-start' : ''}${isEnd ? ' is-end' : ''}" ${data} title="${esc(cabName(it.cabin))} · ${esc(it.label)}">${esc(text) || '&nbsp;'}</span>`;
+          }).join('');
+          const free = shown.length - new Set(items.map((it) => it.cabin)).size;
+          const outTxt = outs.has(x) && (single || calCabin) ? `<span class="cal-day__out">Sale ${esc(outs.get(x).join(', '))}</span>` : '';
+          const freeTxt = !single && !calCabin && items.length && free > 0 && x >= today ? `<span class="cal-day__free">${free} libre${free > 1 ? 's' : ''}</span>` : '';
+          return `<div class="${cls}" data-day="${x}" role="button" tabindex="0" aria-label="${esc(dt.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }))}${items.length ? ', ' + items.length + ' ocupado(s)' : ', libre'}"><span class="cal-day__n"><span>${dt.getDate()}</span></span>${outTxt}${chips}${freeTxt}</div>`;
+        }).join('')}</div>
+      </div>
+      <p class="cal-hint" data-cal-hint>Para bloquear o anotar una reserva: toca el día de llegada y luego la última noche. Las fechas de Airbnb/Booking aparecen en rosado y se actualizan solas.</p>`;
+    paintLegend();
+    bindViewSwitch();
+    $('[data-act="block"]').addEventListener('click', () => blockModal({ cabinId: calCabin ? Number(calCabin) : undefined }));
+    $$('[data-mnav]').forEach((b) => b.addEventListener('click', () => {
+      const n = Number(b.dataset.mnav);
+      if (!n) calMonth = null;
+      else { const m = parse(calMonth); m.setMonth(m.getMonth() + n); calMonth = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}-01`; }
+      calendarMonth();
+    }));
+    $('[data-cal-cabin]')?.addEventListener('change', (e) => { calCabin = e.target.value; calendarMonth(); });
+    const hint = $('[data-cal-hint]');
+    const hintText = hint.textContent;
+    let firstDay = null;
+    const pickDay = (x) => {
+      if (!firstDay || x < firstDay) {
+        $$('.is-sel').forEach((c) => c.classList.remove('is-sel'));
+        firstDay = x;
+        $(`[data-day="${x}"]`).classList.add('is-sel');
+        hint.textContent = 'Ahora toca la última noche (puede ser el mismo día). La salida es al día siguiente.';
+        return;
+      }
+      for (let y = firstDay; y <= x; y = addDays(y, 1)) $(`[data-day="${y}"]`)?.classList.add('is-sel');
+      const start = firstDay;
+      firstDay = null;
+      hint.textContent = hintText;
+      rangeChoice(calCabin ? Number(calCabin) : undefined, start, addDays(x, 1), d.cabins);
+    };
+    panel.onclick = (e) => {
+      const chip = e.target.closest('.cal-chip');
+      if (chip) {
+        if (chip.dataset.booking) return bookingModal(Number(chip.dataset.booking));
+        if (chip.dataset.block) return blockInfo(d.blocks.find((k) => k.id === Number(chip.dataset.block)), d.cabins);
+        return externalInfo(d.external.find((x) => x.id === Number(chip.dataset.external)), d.cabins);
+      }
+      const day = e.target.closest('[data-day]');
+      if (day) pickDay(day.dataset.day);
+    };
+    panel.onkeydown = (e) => { const day = e.target.closest('[data-day]'); if (day && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickDay(day.dataset.day); } };
+  }
+
   let calFrom = null;
   async function calendar() {
+    if (calView === 'month') return calendarMonth();
     if (!calFrom) { const t = parse(todayStr()); calFrom = todayStr(); calFrom = addDays(calFrom, -((t.getDay() + 6) % 7)); }
     const days = 28;
     const d = await api(`/calendar?from=${calFrom}&days=${days}`);
@@ -243,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     panel.innerHTML = `
       <div class="ph"><div><h1>Calendario</h1><p>Disponibilidad por alojamiento. Haz clic en dos días libres de una cabaña para bloquear o crear una reserva manual.</p></div>
-        <div class="ph__actions"><button class="btn btn--outline btn--sm" data-nav="-28">← Anterior</button><button class="btn btn--outline btn--sm" data-nav="0">Hoy</button><button class="btn btn--outline btn--sm" data-nav="28">Siguiente →</button><button class="btn btn--primary btn--sm" data-act="block">Bloquear fechas</button></div></div>
+        <div class="ph__actions">${viewSwitch()}<button class="btn btn--outline btn--sm" data-nav="-28">← Anterior</button><button class="btn btn--outline btn--sm" data-nav="0">Hoy</button><button class="btn btn--outline btn--sm" data-nav="28">Siguiente →</button><button class="btn btn--primary btn--sm" data-act="block">Bloquear fechas</button></div></div>
       <div class="cal-legend"><span><i></i>Pagada (web)</span><span><i></i>Manual</span><span><i></i>Pago en curso</span><span><i></i>Bloqueada</span><span><i></i>Otra plataforma (Airbnb, Booking…)</span></div>
       <div class="cal-admin"><table><thead><tr><th class="cab">${esc(parse(d.from).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }))}</th>
         ${dates.map((x) => { const dt = parse(x); const we = dt.getDay() === 5 || dt.getDay() === 6; return `<th class="${we ? 'we' : ''}${x === today ? ' today' : ''}">${['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sá'][dt.getDay()]}<br>${dt.getDate()}</th>`; }).join('')}</tr></thead>
@@ -255,17 +397,12 @@ document.addEventListener('DOMContentLoaded', () => {
           return `<td class="occ occ--${esc(m.type)}" data-booking="${m.b.id}" title="${esc(m.b.guest_name)} · ${esc(m.b.code)}">${x === m.b.check_in || x === d.from ? esc(m.b.guest_name.split(' ')[0]) : ''}</td>`;
         }).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="cal-hint" data-cal-hint>Las columnas son noches: una reserva del 10 al 12 ocupa las noches 10 y 11.</p>`;
-    $$('.cal-legend i').forEach((i, n) => { i.style.background = ['var(--navy)', 'var(--teal)', 'var(--sky)', '#bbb', '#e0607e'][n]; });
+    paintLegend();
+    bindViewSwitch();
     $$('[data-nav]').forEach((b) => b.addEventListener('click', () => { const n = Number(b.dataset.nav); calFrom = n ? addDays(calFrom, n) : null; calendar(); }));
     $('[data-act="block"]').addEventListener('click', () => blockModal());
     $$('[data-booking]').forEach((td) => td.addEventListener('click', () => bookingModal(Number(td.dataset.booking))));
-    $$('[data-block]').forEach((td) => td.addEventListener('click', () => {
-      const k = d.blocks.find((x) => x.id === Number(td.dataset.block));
-      openModal('Bloqueo', `<dl class="dl"><dt>Alojamiento</dt><dd>${esc(d.cabins.find((c) => c.id === k.cabin_id)?.name)}</dd><dt>Noches</dt><dd>${esc(k.start_date)} → ${esc(k.end_date)} (salida)</dd><dt>Motivo</dt><dd>${esc(k.reason || '—')}</dd></dl>`, [
-        { label: 'Eliminar bloqueo', cls: 'btn--danger', onClick: async () => { await api('/blocks/' + k.id, { method: 'DELETE' }); toast('Bloqueo eliminado'); refresh(); } },
-        { label: 'Cerrar', cls: 'btn--primary' },
-      ]);
-    }));
+    $$('[data-block]').forEach((td) => td.addEventListener('click', () => blockInfo(d.blocks.find((x) => x.id === Number(td.dataset.block)), d.cabins)));
     // Selección de rango con dos clics
     let first = null;
     const hint = $('[data-cal-hint]');
@@ -469,16 +606,16 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="field"><label>Tipo</label><select name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${c.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div class="field full"><label>Frase corta</label><input name="tagline" value="${esc(c.tagline)}" maxlength="160"></div>
       <div class="field"><label>Precio noche (dom–jue)</label><input type="number" name="base_price" value="${c.base_price}" min="1"></div>
-      <div class="field"><label>Precio noche (vie–sáb)</label><input type="number" name="weekend_price" value="${c.weekend_price}" min="1"></div>
+      <div class="field"><label>Precio noche (vie–sáb) ${info('Se cobra las noches de viernes y sábado. Si cobras lo mismo toda la semana, pon el mismo valor que dom–jue.')}</label><input type="number" name="weekend_price" value="${c.weekend_price}" min="1"></div>
       <div class="field"><label>Capacidad máxima</label><input type="number" name="capacity" value="${c.capacity}" min="1" max="20"></div>
-      <div class="field"><label>Huéspedes incluidos en el precio</label><input type="number" name="included_guests" value="${c.included_guests}" min="1" max="20"></div>
-      <div class="field"><label>Cobro por huésped adicional / noche</label><input type="number" name="extra_guest_price" value="${c.extra_guest_price}" min="0"></div>
-      <div class="field"><label>Noches mínimas</label><input type="number" name="min_nights" value="${c.min_nights}" min="1" max="30"></div>
+      <div class="field"><label>Huéspedes incluidos en el precio ${info('Cuántas personas incluye el precio por noche. Si vienen más, se suma el cobro por huésped adicional.')}</label><input type="number" name="included_guests" value="${c.included_guests}" min="1" max="20"></div>
+      <div class="field"><label>Cobro por huésped adicional / noche ${info('Lo que se suma por cada persona extra, por noche. Pon 0 si no cobras extra.')}</label><input type="number" name="extra_guest_price" value="${c.extra_guest_price}" min="0"></div>
+      <div class="field"><label>Noches mínimas ${info('No se puede reservar menos noches que esto. En Temporadas puedes pedir otro mínimo para fechas especiales.')}</label><input type="number" name="min_nights" value="${c.min_nights}" min="1" max="30"></div>
       <div class="field"><label>Habitaciones</label><input type="number" name="bedrooms" value="${c.bedrooms}" min="0" max="20"></div>
       <div class="field"><label>Tamaño (m²)</label><input type="number" name="size_m2" value="${c.size_m2 ?? ''}" min="0"></div>
       <div class="field full"><label>Camas</label><input name="beds" value="${esc(c.beds)}" maxlength="160" placeholder="1 cama doble · 2 individuales"></div>
       <div class="field full"><label>Descripción</label><textarea name="description" rows="5" maxlength="4000">${esc(c.description)}</textarea></div>
-      <div class="field full"><label>Comodidades (una por línea)</label><textarea name="amenities" rows="5">${esc(c.amenities.join('\n'))}</textarea></div>
+      <div class="field full"><label>Comodidades (una por línea) ${info('Escribe una por línea. Si la empiezas con un emoji (ej: 🔥 Chimenea a leña), en la web se muestra ese emoji.')}</label><textarea name="amenities" rows="5">${esc(c.amenities.join('\n'))}</textarea></div>
       <div class="field full"><label>Fotos <small>(la primera es la portada; arrastra con las flechas para ordenar)</small></label><div class="gal-edit" data-gal></div>
         <button type="button" class="btn btn--outline btn--sm" data-gal-add>Agregar fotos</button></div>
       <label class="chk full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> Visible y reservable en la web</label>
@@ -523,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---------- Mi sitio (textos, fotos, colores y secciones) ----------
   async function site() {
-    const { content: c, fonts, tenant } = await api('/content');
+    const { content: c, fonts, tenant, editable } = await api('/content');
     const t = (name, label, value, max, area) => `<div class="field${area ? ' full' : ''}"><label>${esc(label)}</label>${area
       ? `<textarea name="${name}" rows="${area}" maxlength="${max}">${esc(value)}</textarea>`
       : `<input name="${name}" value="${esc(value)}" maxlength="${max}">`}</div>`;
@@ -535,9 +672,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const num = (name, label, value, step, max) => `<div class="field"><label>${esc(label)}</label><input type="number" name="${name}" value="${esc(value)}" min="0" max="${max}" step="${step}"></div>`;
     panel.innerHTML = `<div class="ph"><div><h1>Mi sitio</h1><p>Textos, fotos, colores y secciones de ${esc(tenant.name)}. Los cambios se ven al recargar la web.</p></div>
       <div class="ph__actions"><a class="btn btn--outline" href="/" target="_blank" rel="noopener">Ver sitio</a></div></div>
-      ${custom ? '<div class="alert alert--info">Este sitio tiene un <strong>diseño a medida</strong>: aquí se aplican el logo, colores, tipografías, redes, el nombre del anfitrión y las <strong>opiniones</strong>. Los demás textos están en su diseño personalizado.</div>' : ''}
+      ${custom ? '<div class="alert alert--info">Este sitio tiene un <strong>diseño a medida</strong>. Aquí aparece sólo lo que puedes cambiar tú. Los demás textos y fotos son parte del diseño: si quieres cambiarlos, escríbenos.</div>' : ''}
       <form data-site>
-        <div class="card"><h2>Marca y colores</h2><div class="grid3">
+        <div class="card" data-mixed><h2>Marca y colores</h2><div class="grid3">
           ${t('brand.tagline', 'Frase de la marca', c.brand.tagline, 120)}
           ${color('theme.primary', 'Color principal (botones)', c.theme.primary)}
           ${color('theme.dark', 'Color oscuro (títulos, menú)', c.theme.dark)}
@@ -546,34 +683,34 @@ document.addEventListener('DOMContentLoaded', () => {
           ${font('theme.font_display', 'Tipografía de etiquetas', c.theme.font_display)}
           ${imageField('brand.logo', 'Logo (cuadrado)', c.brand.logo)}
         </div></div>
-        <div class="card"><h2>Portada</h2><div class="grid2">
+        <div class="card" data-use="hero"><h2>Portada</h2><div class="grid2">
           ${t('hero.eyebrow', 'Texto pequeño superior', c.hero.eyebrow, 80)}${t('hero.title', 'Título principal', c.hero.title, 140)}
           ${t('hero.subtitle', 'Bajada', c.hero.subtitle, 260, 2)}${imageField('hero.image', 'Foto de portada (horizontal, grande)', c.hero.image)}
         </div></div>
-        <div class="card"><h2>Bienvenida (inicio)</h2><div class="grid2">
+        <div class="card" data-use="intro"><h2>Bienvenida (inicio)</h2><div class="grid2">
           ${t('intro.eyebrow', 'Texto pequeño', c.intro.eyebrow, 80)}${t('intro.title', 'Título', c.intro.title, 140)}
           ${t('intro.text', 'Texto (párrafos separados por una línea en blanco)', c.intro.text, 2000, 5)}
           ${t('intro.chips', 'Destacados (uno por línea, máx. 6)', c.intro.chips.join('\n'), 400, 4)}${imageField('intro.image', 'Foto', c.intro.image)}
         </div></div>
-        <div class="card"><h2>Sobre nosotros</h2><div class="grid2">
+        <div class="card" data-use="about"><h2>Sobre nosotros</h2><div class="grid2">
           ${t('about.title', 'Título de la página (y del menú)', c.about.title, 80)}${t('about.host_name', 'Nombre del anfitrión (opcional)', c.about.host_name, 60)}
           ${t('about.text', 'Historia (párrafos separados por una línea en blanco)', c.about.text, 6000, 8)}${imageField('about.image', 'Foto', c.about.image)}
         </div></div>
-        <div class="card"><h2>Página de alojamientos</h2><div class="grid2">
+        <div class="card" data-use="stays"><h2>Página de alojamientos</h2><div class="grid2">
           ${t('stays.title', 'Título', c.stays.title, 120)}${t('stays.text', 'Texto', c.stays.text, 600, 3)}${imageField('stays.image', 'Foto de cabecera', c.stays.image)}
         </div></div>
-        <div class="card"><h2>Qué hacer en la zona</h2><div class="grid2">
+        <div class="card" data-use="explore"><h2>Qué hacer en la zona</h2><div class="grid2">
           ${t('explore.title', 'Título', c.explore.title, 120)}${t('explore.text', 'Texto', c.explore.text, 600, 3)}${imageField('explore.image', 'Foto de cabecera', c.explore.image)}
         </div><h3 class="h3">Lugares</h3><div data-items></div><button type="button" class="btn btn--outline btn--sm" data-add-item>Agregar lugar</button></div>
-        <div class="card"><h2>Cita destacada</h2><div class="grid2">
+        <div class="card" data-use="quote"><h2>Cita destacada</h2><div class="grid2">
           ${t('quote.text', 'Frase', c.quote.text, 300, 2)}${t('quote.author', 'Autor', c.quote.author, 80)}${imageField('quote.image', 'Foto de fondo', c.quote.image)}
         </div></div>
-        <div class="card"><h2>Ubicación y redes</h2><div class="grid2">
+        <div class="card" data-mixed><h2>Ubicación y redes</h2><div class="grid2">
           ${t('location.title', 'Título', c.location.title, 120)}${t('location.map_query', 'Búsqueda para el mapa (ej: "Cabañas X, Pucón")', c.location.map_query, 160)}
           ${t('location.text', 'Cómo llegar', c.location.text, 800, 3)}
           ${t('social.instagram', 'Instagram (https://www.instagram.com/…)', c.social.instagram, 200)}${t('social.facebook', 'Facebook (https://www.facebook.com/…)', c.social.facebook, 200)}
         </div><p class="muted">Teléfono, WhatsApp, email y dirección se editan en Ajustes.</p></div>
-        <div class="card"><h2>Opiniones reales</h2>
+        <div class="card" data-use="reviews"><h2>Opiniones reales</h2>
           <p class="muted">Copia aquí la nota y las reseñas de tu anuncio (Airbnb, Booking, Google). Se muestran con números animados. Actualízalas cuando lleguen reseñas nuevas.</p>
           <div class="grid3">
             ${t('reviews.title', 'Título', rv.title, 120)}${t('reviews.source', 'Fuente (ej: Airbnb)', rv.source, 40)}${t('reviews.url', 'Enlace al anuncio (https://…)', rv.url, 300)}
@@ -583,10 +720,10 @@ document.addEventListener('DOMContentLoaded', () => {
             ${t('reviews.highlights', 'Lo más mencionado (una por línea: "Hospitalidad: 41")', rv.highlights.map((x) => `${x.label}: ${x.count}`).join('\n'), 600, 6)}
           </div>
           <h3 class="h3">Reseñas</h3><div data-reviews></div><button type="button" class="btn btn--outline btn--sm" data-add-review>Agregar reseña</button></div>
-        <div class="card"><h2>Secciones visibles en el inicio</h2><div class="cab-checks">
+        <div class="card" data-mixed><h2>Secciones visibles en el inicio</h2><div class="cab-checks">
           ${sec('intro', 'Bienvenida')}${sec('stays', 'Alojamientos')}${sec('promo', 'Promoción')}${sec('explore', 'Qué hacer')}${sec('quote', 'Cita')}${sec('location', 'Ubicación')}${sec('reviews', 'Opiniones')}
         </div></div>
-        <div class="card"><h2>Buscadores (SEO)</h2><div class="grid2">
+        <div class="card" data-use="seo"><h2>Buscadores (SEO)</h2><div class="grid2">
           ${t('seo.home_title', 'Título del inicio en Google', c.seo.home_title, 90)}${t('seo.home_description', 'Descripción en Google', c.seo.home_description, 200, 2)}
         </div></div>
         <div class="sticky-save"><button class="btn btn--primary btn--lg" type="submit">Guardar cambios</button></div>
@@ -635,6 +772,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const m = /^(.*?)[:=]\s*([\d.,]+)\s*$/.exec(l);
       return m ? { label: m[1].trim(), n: Number(m[2].replace(',', '.')) } : null;
     }).filter((x) => x && x.label && Number.isFinite(x.n));
+    if (editable) hideUnused(form, editable);
     bindImageFields(form);
     $$('input[type="color"]', form).forEach((i) => i.addEventListener('input', () => { i.nextElementSibling.textContent = i.value; }));
     form.addEventListener('submit', async (e) => {
@@ -668,6 +806,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  /** Diseño a medida: oculta lo que ese diseño no usa (los campos ocultos se guardan igual, sin cambios). */
+  function hideUnused(form, editable) {
+    const keyOf = (name) => {
+      if (name === 'brand.tagline') return 'tagline';
+      if (name === 'brand.logo') return 'logo';
+      if (name.startsWith('theme.font')) return 'fonts';
+      if (name.startsWith('theme.')) return 'colors';
+      if (name === 'location.map_query') return 'map';
+      if (name.startsWith('location.')) return 'location';
+      if (name.startsWith('social.')) return 'social';
+      return null;
+    };
+    $$('[data-use]', form).forEach((card) => { card.hidden = !editable.keys.includes(card.dataset.use); });
+    $$('[data-mixed] [name]', form).forEach((el) => {
+      const box = el.closest('.field, .chk');
+      if (!box) return;
+      if (el.name.startsWith('sec_')) box.hidden = !editable.sections.includes(el.name.slice(4));
+      else { const k = keyOf(el.name); if (k) box.hidden = !editable.keys.includes(k); }
+    });
+    $$('[data-mixed]', form).forEach((card) => { card.hidden = !$$('.field, .chk', card).some((x) => !x.hidden); });
+  }
+
   // ---------- Temporadas ----------
   async function rates() {
     const [list, cabs] = await Promise.all([api('/rates'), getCabins()]);
@@ -680,8 +840,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-act="new"]').addEventListener('click', () => openModal('Nueva temporada', `<div class="grid2">
       <div class="field full"><label>Nombre</label><input name="name" placeholder="Temporada alta verano" maxlength="80"></div>
       <div class="field full"><label>Alojamiento</label><select name="cabinId"><option value="">Todos</option>${cabs.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Desde (noche)</label><input type="date" name="start"></div><div class="field"><label>Hasta (noche, inclusive)</label><input type="date" name="end"></div>
-      <div class="field"><label>Precio por noche</label><input type="number" name="price" min="1"></div><div class="field"><label>Noches mínimas (opcional)</label><input type="number" name="minNights" min="1" max="30"></div>
+      <div class="field"><label>Desde (noche)</label><input type="date" name="start"></div><div class="field"><label>Hasta (última noche) ${info('La última noche con este precio. Ej: para cobrar distinto sólo la noche de Año Nuevo, pon desde 31-12 hasta 31-12.')}</label><input type="date" name="end"></div>
+      <div class="field"><label>Precio por noche</label><input type="number" name="price" min="1"></div><div class="field"><label>Noches mínimas (opcional) ${info('Si en estas fechas exiges más noches que lo normal (ej: 3 noches en Año Nuevo). Vacío = el mínimo normal del alojamiento.')}</label><input type="number" name="minNights" min="1" max="30"></div>
       </div>`, [{ label: 'Cancelar' }, { label: 'Crear', cls: 'btn--primary', onClick: async () => {
       await api('/rates', { method: 'POST', body: { name: val('name'), cabinId: val('cabinId') ? Number(val('cabinId')) : null, start: val('start'), end: val('end'), price: Number(val('price')), minNights: val('minNights') ? Number(val('minNights')) : null } });
       toast('Temporada creada'); rates();
@@ -700,22 +860,22 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="field full"><label>Nombre</label><input name="name" value="${esc(x.name || '')}" maxlength="80"></div>
       <div class="field full"><label>Descripción</label><textarea name="description" rows="3" maxlength="400">${esc(x.description || '')}</textarea></div>
       <div class="field"><label>Precio (CLP)</label><input type="number" name="price" min="1" value="${x.price ?? ''}"></div>
-      <div class="field"><label>Precio normal tachado (opcional)</label><input type="number" name="compare_price" min="0" value="${x.compare_price ?? ''}"></div>
-      <div class="field"><label>Cobro</label><select name="pricing"><option value="per_stay" ${x.pricing === 'per_night' ? '' : 'selected'}>Por estadía</option><option value="per_night" ${x.pricing === 'per_night' ? 'selected' : ''}>Por noche (todas las noches)</option><option value="nightly_qty" ${x.pricing === 'nightly_qty' ? 'selected' : ''}>Por noche elegida (el huésped elige cuántas)</option></select></div>
-      <div class="field"><label>Cantidad máxima</label><input type="number" name="max_qty" min="1" max="20" value="${x.max_qty ?? 1}"></div>
-      <div class="field"><label>Requiere mínimo de noches</label><input type="number" name="min_nights" min="1" max="30" value="${x.min_nights ?? 1}"></div>
-      <div class="field"><label>Orden</label><input type="number" name="sort" min="0" max="999" value="${x.sort ?? 0}"></div>
-      <div class="field"><label>Válido para llegadas desde (opcional)</label><input type="date" name="valid_from" value="${esc(x.valid_from || '')}"></div>
+      <div class="field"><label>Precio normal tachado (opcional) ${info('El precio de siempre. Aparece tachado al lado del precio de la promo para mostrar el descuento. Déjalo vacío si no es una promoción.')}</label><input type="number" name="compare_price" min="0" value="${x.compare_price ?? ''}"></div>
+      <div class="field"><label>Cómo se cobra ${info('Por estadía: se cobra una sola vez. Por noche: se multiplica por todas las noches de la reserva. Por noche elegida: el huésped elige cuántas noches lo quiere (ej: tinaja 2 de sus 4 noches).')}</label><select name="pricing"><option value="per_stay" ${x.pricing === 'per_night' ? '' : 'selected'}>Por estadía</option><option value="per_night" ${x.pricing === 'per_night' ? 'selected' : ''}>Por noche (todas las noches)</option><option value="nightly_qty" ${x.pricing === 'nightly_qty' ? 'selected' : ''}>Por noche elegida (el huésped elige cuántas)</option></select></div>
+      <div class="field"><label>Cantidad máxima ${info('Cuántas unidades puede agregar un huésped. Ej: hasta 3 sacos de leña. Si es algo que se pide una vez, deja 1.')}</label><input type="number" name="max_qty" min="1" max="20" value="${x.max_qty ?? 1}"></div>
+      <div class="field"><label>Sólo desde estas noches ${info('Se ofrece sólo si la reserva tiene al menos estas noches. Sirve para promos como "reservando 3 noches, la tinaja a $1". Deja 1 para ofrecerlo siempre.')}</label><input type="number" name="min_nights" min="1" max="30" value="${x.min_nights ?? 1}"></div>
+      <div class="field"><label>Orden en la lista ${info('El número más bajo aparece primero al reservar. Si no te importa el orden, deja 0.')}</label><input type="number" name="sort" min="0" max="999" value="${x.sort ?? 0}"></div>
+      <div class="field"><label>Válido para llegadas desde (opcional) ${info('Si la promo es por temporada, pon entre qué fechas de llegada se ofrece. Vacío = siempre.')}</label><input type="date" name="valid_from" value="${esc(x.valid_from || '')}"></div>
       <div class="field"><label>hasta (opcional)</label><input type="date" name="valid_to" value="${esc(x.valid_to || '')}"></div>
-      <div class="field full"><label>Imagen (ruta, opcional)</label><input name="image" value="${esc(x.image || '')}" placeholder="/media/….webp"></div>
-      <label class="chk"><input type="checkbox" name="is_promo" ${x.is_promo ? 'checked' : ''}> Es promoción (se destaca)</label>
-      <label class="chk"><input type="checkbox" name="active" ${x.active !== false ? 'checked' : ''}> Activo</label></div>`;
+      <div class="full">${imageField('image', 'Foto (opcional)', x.image)}</div>
+      <label class="chk"><input type="checkbox" name="is_promo" ${x.is_promo ? 'checked' : ''}> Es promoción ${info('Se destaca en la portada (junto al precio) y al reservar. Si hay varias, se muestra la primera de la lista.')}</label>
+      <label class="chk"><input type="checkbox" name="active" ${x.active !== false ? 'checked' : ''}> Activo (se ofrece en la web)</label></div>`;
     const body = () => ({
       name: val('name'), description: val('description'), price: Number(val('price')), compare_price: val('compare_price') ? Number(val('compare_price')) : null,
       pricing: val('pricing'), max_qty: Number(val('max_qty')), min_nights: Number(val('min_nights')), sort: Number(val('sort')),
       valid_from: val('valid_from') || null, valid_to: val('valid_to') || null, image: val('image') || null, is_promo: val('is_promo'), active: val('active'),
     });
-    $('[data-act="new"]').addEventListener('click', () => openModal('Nuevo extra', form(), [{ label: 'Cancelar' }, { label: 'Crear', cls: 'btn--primary', onClick: async () => { await api('/extras', { method: 'POST', body: body() }); toast('Extra creado'); extras(); } }]));
+    $('[data-act="new"]').addEventListener('click', () => { openModal('Nuevo extra', form(), [{ label: 'Cancelar' }, { label: 'Crear', cls: 'btn--primary', onClick: async () => { await api('/extras', { method: 'POST', body: body() }); toast('Extra creado'); extras(); } }]); bindImageFields($('[data-modal-body]')); });
     $$('[data-edit]').forEach((b) => b.addEventListener('click', () => {
       const x = list.find((e) => e.id === Number(b.dataset.edit));
       openModal(`Editar ${x.name}`, form(x), [
@@ -723,6 +883,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { label: 'Cancelar' },
         { label: 'Guardar', cls: 'btn--primary', onClick: async () => { await api('/extras/' + x.id, { method: 'PUT', body: body() }); toast('Guardado'); extras(); } },
       ]);
+      bindImageFields($('[data-modal-body]'));
     }));
   }
 
@@ -747,7 +908,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="card"><h2>Webpay Plus (Transbank) ${st.webpay.ready ? badge(true, st.webpay.env === 'production' ? 'Listo · producción' : 'Listo · pruebas') : badge(false, 'Sin configurar')}</h2>
           <label class="chk"><input type="checkbox" name="pay_webpay" ${st.webpay.enabled ? 'checked' : ''}> Ofrecer Webpay a los huéspedes</label>
           <div class="grid3">
-            <div class="field"><label>Ambiente</label><select name="webpay_env">
+            <div class="field"><label>Ambiente ${info('Pruebas: para ensayar con tarjetas de prueba, no se cobra de verdad. Producción: cobros reales. Usa producción sólo cuando Transbank te entregue tus datos.')}</label><select name="webpay_env">
               <option value="integration" ${st.webpay.env === 'integration' ? 'selected' : ''} ${st.allowTest ? '' : 'disabled'}>Pruebas (integración)${st.allowTest ? '' : ' — no disponible en este servidor'}</option>
               <option value="production" ${st.webpay.env === 'production' ? 'selected' : ''}>Producción (pagos reales)</option></select></div>
             <div class="field"><label>Código de comercio (12 dígitos)</label><input name="webpay_commerce_code" inputmode="numeric" maxlength="12" placeholder="${st.webpay.commerceCode ? esc(st.webpay.commerceCode) : '5970XXXXXXXX'}" autocomplete="off"></div>
@@ -759,7 +920,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="card"><h2>Mercado Pago ${st.mercadopago.ready ? badge(true, st.mercadopago.test ? 'Listo · pruebas' : 'Listo') : badge(false, 'Sin configurar')}</h2>
           <label class="chk"><input type="checkbox" name="pay_mercadopago" ${st.mercadopago.enabled ? 'checked' : ''}> Ofrecer Mercado Pago a los huéspedes</label>
           <div class="grid2">
-            <div class="field full"><label>Access Token de producción</label><input name="mp_access_token" type="password" maxlength="240" placeholder="${st.mercadopago.token ? esc(st.mercadopago.token) + ' (guardado)' : 'APP_USR-…'}" autocomplete="new-password"></div>
+            <div class="field full"><label>Access Token de producción ${info('Es una clave larga que empieza con APP_USR-. Se copia desde Mercado Pago (Tus integraciones → Credenciales de producción). Se guarda cifrada y nadie más la ve.')}</label><input name="mp_access_token" type="password" maxlength="240" placeholder="${st.mercadopago.token ? esc(st.mercadopago.token) + ' (guardado)' : 'APP_USR-…'}" autocomplete="new-password"></div>
           </div>
           <p class="muted">En tu cuenta de Mercado Pago: <em>Tus integraciones → Crear aplicación → Credenciales de producción → Access Token</em>.</p>
           <div class="ph__actions"><button type="button" class="btn btn--outline btn--sm" data-test-mp ${st.mercadopago.token ? '' : 'disabled'}>Probar conexión</button>
@@ -769,8 +930,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="card"><h2>Transferencia bancaria ${st.transfer.enabled ? badge(true, 'Activa') : badge(false, 'Inactiva')}</h2>
           <label class="chk"><input type="checkbox" name="pay_transfer" ${st.transfer.enabled ? 'checked' : ''}> Ofrecer transferencia (confirmas el pago a mano en Reservas)</label>
           <div class="grid2">
-            <div class="field"><label>Horas para transferir antes de liberar las fechas</label><input type="number" name="transfer_hours" min="1" max="72" value="${st.transfer.hours}"></div>
-            <div class="field full"><label>Datos para transferir (se muestran al huésped)</label><textarea name="transfer_info" rows="6" maxlength="800">${esc(st.transfer.info)}</textarea></div>
+            <div class="field"><label>Horas para transferir antes de liberar las fechas ${info('Si alguien reserva por transferencia, sus fechas quedan apartadas estas horas. Si no confirmas el pago en ese plazo, se liberan solas. Puedes confirmar el pago en Reservas.')}</label><input type="number" name="transfer_hours" min="1" max="72" value="${st.transfer.hours}"></div>
+            <div class="field full"><label>Datos para transferir (se muestran al huésped) ${info('Nombre, RUT, banco, tipo y número de cuenta y email. El huésped los ve al terminar su reserva y en el correo de confirmación.')}</label><textarea name="transfer_info" rows="6" maxlength="800">${esc(st.transfer.info)}</textarea></div>
           </div>
         </div>
         <div data-pay-warn></div>
@@ -808,16 +969,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const s = await api('/settings');
     panel.innerHTML = `<div class="ph"><div><h1>Ajustes</h1></div></div>
       <form class="card" data-settings><h2>Reservas</h2><div class="grid3">
-        <div class="field"><label>Minutos de retención durante el pago</label><input type="number" name="hold_minutes" min="10" max="60" value="${esc(s.hold_minutes)}"></div>
-        <div class="field"><label>Máximo de noches por reserva</label><input type="number" name="max_nights" min="1" max="120" value="${esc(s.max_nights)}"></div>
-        <div class="field"><label>Días de anticipación mínima</label><input type="number" name="min_advance_days" min="0" max="60" value="${esc(s.min_advance_days)}"></div>
+        <div class="field"><label>Minutos para terminar el pago ${info('Mientras alguien paga con tarjeta, sus fechas quedan apartadas estos minutos. Si no termina de pagar, se liberan solas. 25 está bien.')}</label><input type="number" name="hold_minutes" min="10" max="60" value="${esc(s.hold_minutes)}"></div>
+        <div class="field"><label>Máximo de noches por reserva ${info('La estadía más larga que se puede reservar por la web.')}</label><input type="number" name="max_nights" min="1" max="120" value="${esc(s.max_nights)}"></div>
+        <div class="field"><label>Días de anticipación mínima ${info('Con cuántos días de anticipación se puede reservar. 0 = se puede reservar para hoy mismo; 1 = desde mañana.')}</label><input type="number" name="min_advance_days" min="0" max="60" value="${esc(s.min_advance_days)}"></div>
         <div class="field"><label>Hora check-in</label><input type="time" name="check_in_time" value="${esc(s.check_in_time)}"></div>
         <div class="field"><label>Hora check-out</label><input type="time" name="check_out_time" value="${esc(s.check_out_time)}"></div>
-        <div class="field"><label>WhatsApp (sólo números)</label><input name="whatsapp" value="${esc(s.whatsapp)}"></div>
-        <div class="field"><label>Teléfono visible</label><input name="phone" value="${esc(s.phone)}"></div>
-        <div class="field"><label>Email</label><input name="email" value="${esc(s.email)}"></div>
+        <div class="field"><label>WhatsApp (sólo números) ${info('Con código de país, sin + ni espacios. Ej: 56912345678. Es el número de los botones de WhatsApp de la web.')}</label><input name="whatsapp" value="${esc(s.whatsapp)}"></div>
+        <div class="field"><label>Teléfono visible ${info('Cómo se muestra el teléfono en la web. Ej: +56 9 1234 5678.')}</label><input name="phone" value="${esc(s.phone)}"></div>
+        <div class="field"><label>Email para avisos ${info('A este correo llegan los avisos de reservas nuevas y los mensajes de la web. Si un huésped responde un correo de su reserva, la respuesta llega aquí.')}</label><input name="email" value="${esc(s.email)}"></div>
         <div class="field"><label>Dirección</label><input name="address" value="${esc(s.address)}"></div>
-        <div class="field full"><label>Nota sobre niños / huéspedes</label><textarea name="booking_note" rows="3">${esc(s.booking_note)}</textarea></div>
+        <div class="field full"><label>Nota para quien reserva ${info('Aparece al momento de reservar. Úsala para avisos como mascotas, niños, horarios o cómo llegar.')}</label><textarea name="booking_note" rows="3">${esc(s.booking_note)}</textarea></div>
       </div><div class="ph__actions"><button class="btn btn--primary" type="submit">Guardar ajustes</button>
         <button class="btn btn--outline" type="button" data-test-mail>Enviar correo de prueba</button></div>
         <p class="muted">Los métodos de pago se configuran en la pestaña <a href="#payments">Pagos</a>.</p></form>

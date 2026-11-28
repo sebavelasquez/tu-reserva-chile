@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const config = require('../config');
 const { currentTenant } = require('../tenancy');
 const { getContent, saveContent, FONT_NAMES } = require('../content');
+const { editableSite } = require('../panel-fields');
 const crypto = require('node:crypto');
 const { z } = require('zod');
 const rateLimit = require('express-rate-limit');
@@ -347,9 +348,9 @@ router.delete('/cabins/:id', (req, res) => {
 // ---------- Mi sitio (contenido y tema) ----------
 router.get('/content', (req, res) => {
   const t = currentTenant();
-  // custom: el cliente tiene diseño a medida (tenants/<slug>/views); sólo algunos campos de "Mi sitio" se ven.
-  const custom = require('node:fs').existsSync(require('node:path').join(t.siteDir, 'views'));
-  res.json({ content: getContent(), fonts: FONT_NAMES, tenant: { name: t.name, slug: t.slug, custom } });
+  // custom: el cliente tiene diseño a medida (tenants/<slug>/views); "editable" dice qué partes de Mi sitio usa.
+  const editable = editableSite(t);
+  res.json({ content: getContent(), fonts: FONT_NAMES, tenant: { name: t.name, slug: t.slug, custom: !!editable }, editable });
 });
 router.put('/content', (req, res) => {
   const r = saveContent(req.body);
@@ -432,7 +433,7 @@ const extraSchema = z.object({
   pricing: z.enum(['per_stay', 'per_night', 'nightly_qty']), max_qty: z.coerce.number().int().min(1).max(20),
   min_nights: z.coerce.number().int().min(1).max(30), valid_from: dateStr.nullable(), valid_to: dateStr.nullable(),
   is_promo: z.boolean(), active: z.boolean(), sort: z.coerce.number().int().min(0).max(999),
-  image: z.string().regex(/^\/media\/[A-Za-z0-9_\-/]+\.(webp|jpg|png)$/).nullable(),
+  image: imgPath.nullable(), // foto subida desde el panel (/uploads/…) o del diseño (/media/…)
 });
 const extraArgs = (d) => [d.name, d.description, d.price, d.compare_price || null, d.pricing, d.max_qty, d.min_nights, d.valid_from, d.valid_to, d.is_promo ? 1 : 0, d.active ? 1 : 0, d.sort, d.image];
 
