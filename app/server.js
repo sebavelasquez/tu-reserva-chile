@@ -180,8 +180,11 @@ function createApp() {
     let storage = 'ok';
     try { fs.accessSync(config.dataDir, fs.constants.W_OK); db.prepare('SELECT 1').get(); } catch { storage = 'error'; }
     // proxy: sólo cantidades, para calibrar TRUST_PROXY (no se exponen IPs)
-    const xff = String(req.get('x-forwarded-for') || '').split(',').filter((x) => x.trim()).length;
-    res.set('Cache-Control', 'no-store').json({ ok: storage === 'ok', storage, uptimeSec: Math.round(process.uptime()), bookings: db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n, proxy: { forwardedHops: xff, protocol: req.protocol, secure: req.secure } });
+    const xffList = String(req.get('x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const xff = xffList.length;
+    // ¿La app identifica al visitante real? (primer salto del proxy = visitante). Sin exponer IPs.
+    const clientIpResolved = xff > 0 && req.ip === xffList[0];
+    res.set('Cache-Control', 'no-store').json({ ok: storage === 'ok', storage, uptimeSec: Math.round(process.uptime()), bookings: db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n, proxy: { forwardedHops: xff, clientIpResolved, protocol: req.protocol, secure: req.secure } });
   });
 
   app.use('/api/admin', require('./src/routes/admin'));
