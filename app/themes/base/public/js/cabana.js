@@ -41,7 +41,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     ['Capacidad', `Hasta ${cabin.capacity} personas`], ['Tamaño', cabin.size_m2 ? `${cabin.size_m2} m²` : ''],
     ['Habitaciones', String(cabin.bedrooms)], ['Camas', cabin.beds],
   ].filter(([, v]) => v).map(([k, v]) => `<div><span>${k}</span><strong>${esc(v)}</strong></div>`).join('');
-  $('[data-amenities]').innerHTML = cabin.amenities.map((a) => `<li>${ICON.check}<span>${esc(a)}</span></li>`).join('');
+  // Si el servicio empieza con un emoji ("🔥 Chimenea"), se usa en vez del ✓
+  const EMOJI = /^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u;
+  $('[data-amenities]').innerHTML = cabin.amenities.map((a) => {
+    const m = EMOJI.exec(a);
+    return m ? `<li class="has-emoji"><span class="amen-emoji" aria-hidden="true">${esc(m[1])}</span><span>${esc(a.slice(m[0].length))}</span></li>`
+      : `<li>${ICON.check}<span>${esc(a)}</span></li>`;
+  }).join('');
 
   // Reserva
   const quoteBox = $('[data-quote]');
@@ -69,8 +75,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const q = await api('/api/quote', { method: 'POST', body: { cabin: cabin.slug, checkIn: s.checkIn, checkOut: s.checkOut, guests: s.guests, extras: [] } });
       if (!q.available) {
-        quoteBox.innerHTML = '<div class="alert alert--error">No hay disponibilidad en esas fechas. Prueba otras.</div>';
+        quoteBox.innerHTML = '<div class="alert alert--error">No hay disponibilidad en esas fechas.</div>';
         bookBtn.disabled = true;
+        // Sugerencia: próximas fechas libres con las mismas noches
+        try {
+          const r = await api(`/api/availability?${new URLSearchParams({ checkIn: s.checkIn, checkOut: s.checkOut, guests: s.guests, cabin: cabin.slug })}`);
+          const sug = r.suggestion;
+          if (sug && current === s) {
+            quoteBox.innerHTML = `<div class="alert alert--error">No hay disponibilidad en esas fechas.</div>
+              <div class="suggest suggest--compact"><div><strong>Libre: ${esc(window.CC.fmtShort(sug.checkIn))} → ${esc(window.CC.fmtShort(sug.checkOut))}</strong>
+              <span>Las mismas ${sug.nights} noches</span></div><button type="button" class="btn btn--secondary btn--sm" data-use-suggest>Usar estas fechas</button></div>`;
+            $('[data-use-suggest]', quoteBox).addEventListener('click', () => {
+              search.set({ checkIn: sug.checkIn, checkOut: sug.checkOut });
+              current = { ...search.state };
+              refreshQuote();
+            });
+          }
+        } catch { /* sin sugerencia */ }
         return;
       }
       quoteBox.innerHTML = `<ul class="breakdown">

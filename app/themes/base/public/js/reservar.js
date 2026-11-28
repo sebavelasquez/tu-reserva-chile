@@ -51,6 +51,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const r = await api(`/api/availability?${new URLSearchParams({ checkIn: S.checkIn, checkOut: S.checkOut, guests: S.guests })}`);
       S.cabins = r.results;
+      S.suggestion = r.suggestion || null;
       renderResults();
       if (preselect) {
         const hit = r.results.find((x) => x.cabin.slug === preselect);
@@ -64,7 +65,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderResults() {
     const avail = S.cabins.filter((x) => x.available).length;
-    resultsBox.innerHTML = `<p class="note results-count">${avail ? `${avail} alojamiento${avail > 1 ? 's' : ''} disponible${avail > 1 ? 's' : ''} para ${S.guests} huésped${S.guests > 1 ? 'es' : ''}` : 'No hay alojamientos disponibles en esas fechas. Prueba con otras fechas o escríbenos por WhatsApp.'}</p>
+    const sug = !avail && S.suggestion;
+    resultsBox.innerHTML = `<p class="note results-count">${avail ? `${avail} alojamiento${avail > 1 ? 's' : ''} disponible${avail > 1 ? 's' : ''} para ${S.guests} huésped${S.guests > 1 ? 'es' : ''}` : 'No hay disponibilidad en esas fechas.'}</p>
+      ${sug ? `<div class="suggest">
+        <div><strong>Próximas fechas libres: ${esc(fmtLong(sug.checkIn))} → ${esc(fmtLong(sug.checkOut))}</strong>
+        <span>Las mismas ${sug.nights} ${sug.nights === 1 ? 'noche' : 'noches'}, ${sug.cabins > 1 ? `${sug.cabins} alojamientos disponibles` : 'disponible'}.</span></div>
+        <button type="button" class="btn btn--primary" data-suggest>Ver estas fechas</button></div>`
+        : (!avail ? '<p class="note">Prueba con otras fechas o escríbenos por WhatsApp.</p>' : '')}
       <div class="result-list">${S.cabins.map((x) => {
         const c = x.cabin;
         return `<article class="result${x.available ? '' : ' is-unavailable'}${S.cabin && S.cabin.slug === c.slug ? ' is-selected' : ''}">
@@ -81,6 +88,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   resultsBox.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-suggest]') && S.suggestion) {
+      const { checkIn, checkOut } = S.suggestion;
+      Object.assign(S, { checkIn, checkOut });
+      search.set({ checkIn, checkOut });
+      runSearch();
+      return;
+    }
     const b = e.target.closest('[data-pick]');
     if (!b) return;
     b.classList.add('is-loading');

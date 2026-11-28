@@ -12,10 +12,25 @@ const CABINS = [
     description: 'Una pequeña cabaña construida con mucho cariño y dedicación, en una parcela de 5.000 m² rodeada de naturaleza, donde también vive tu anfitriona, Sandra.\n'
       + 'Adentro: dormitorio con cama doble, living-comedor con chimenea a leña, cocina equipada y baño con ducha y agua caliente. Afuera: terraza con mesa, jardín con hortensias y bosque, y estacionamiento dentro de la parcela.\n'
       + 'Un lugar tranquilo para desconectarte, a unos 10 minutos en auto del centro de Pucón y a 9 minutos del Salto El Claro.',
+    // Un emoji al inicio reemplaza al ✓ en la lista (se puede editar en Panel → Alojamientos).
     amenities: [
-      'Chimenea a leña', 'Calefacción', 'Wifi', 'Zona de trabajo', 'Televisor HD con Roku', 'Cocina equipada', 'Horno y hervidor',
-      'Cafetera y café', 'Refrigerador', 'Ollas, platos y copas de vino', 'Agua caliente', 'Secador de pelo', 'Ropa de cama',
-      'Terraza con mesa al aire libre', 'Juegos de mesa', 'Estacionamiento gratuito en la parcela', 'La anfitriona te recibe',
+      '🔥 Chimenea a leña',
+      '🌡️ Calefacción',
+      '📶 Wifi',
+      '💻 Zona de trabajo',
+      '📺 Televisor HD con Roku',
+      '🍳 Cocina equipada',
+      '🍞 Horno y hervidor',
+      '☕ Cafetera y café',
+      '🧊 Refrigerador',
+      '🍷 Ollas, platos y copas de vino',
+      '🚿 Agua caliente',
+      '💨 Secador de pelo',
+      '🛏️ Ropa de cama',
+      '🌿 Terraza con mesa al aire libre',
+      '🎲 Juegos de mesa',
+      '🚗 Estacionamiento gratuito en la parcela',
+      '👋 La anfitriona te recibe',
     ],
     images: f([
       'cabana-atardecer', 'living-comedor', 'dormitorio', 'living', 'cocina', 'bano', 'cabana-exterior', 'terraza',

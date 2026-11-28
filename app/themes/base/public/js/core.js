@@ -143,8 +143,30 @@
         img.style.transform = `translate3d(0, ${(p * -8).toFixed(2)}%, 0)`;
       });
     });
+    // Marquee automático (data-marquee="auto"): avanza solo, se acelera con el scroll y se pausa al pasar el mouse
+    $$('[data-marquee="auto"]').forEach((track) => {
+      let base = 0; let last = scrollY; let prevT = 0; let visible = false; let paused = false;
+      const speed = Number(track.dataset.speed) || 40; // px por segundo
+      new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) requestAnimationFrame(loop); }).observe(track);
+      track.addEventListener('mouseenter', () => { paused = true; });
+      track.addEventListener('mouseleave', () => { paused = false; });
+      track.addEventListener('focusin', () => { paused = true; });
+      track.addEventListener('focusout', () => { paused = false; });
+      function loop(t) {
+        if (!visible) { prevT = 0; return; }
+        const dt = prevT ? Math.min(0.05, (t - prevT) / 1000) : 0;
+        prevT = t;
+        const y = scrollY;
+        base -= (paused ? 0 : speed * dt) + Math.abs(y - last) * 0.5;
+        last = y;
+        const w = track.scrollWidth / 2;
+        if (w) base = ((base % w) - w) % w;
+        track.style.transform = `translate3d(${base.toFixed(1)}px,0,0)`;
+        requestAnimationFrame(loop);
+      }
+    });
     // Marquee guiado por scroll
-    $$('[data-marquee]').forEach((track) => {
+    $$('[data-marquee]:not([data-marquee="auto"])').forEach((track) => {
       let base = 0;
       let last = scrollY;
       onFrame((y) => {

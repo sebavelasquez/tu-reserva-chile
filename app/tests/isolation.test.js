@@ -108,6 +108,19 @@ test('una reserva en un cliente no ocupa fechas del otro', async () => {
   assert.equal((await req('hostaldemo.cl', 'GET', `/api/bookings/result/${ref}`)).status, 404);
 });
 
+test('sin disponibilidad: sugiere las próximas fechas libres con las mismas noches', async () => {
+  const d = addDays(todayChile(), 60);
+  const body = { cabin: 'pieza-1', checkIn: d, checkOut: addDays(d, 3), guests: 2, extras: [], name: 'Huesped Dos', email: 'h@dos.cl', phone: '+56 9 2222 2222', country: 'Chile', paymentMethod: 'transfer', acceptTerms: true };
+  assert.equal((await req('hostaldemo.cl', 'POST', '/api/bookings', { body })).status, 200);
+  // Pido 2 noches que chocan con la reserva (d+1 → d+3): la primera libre empieza el día de salida (d+3)
+  const r = await req('hostaldemo.cl', 'GET', `/api/availability?checkIn=${addDays(d, 1)}&checkOut=${addDays(d, 3)}&guests=2`);
+  assert.equal(r.json.results[0].available, false);
+  assert.deepEqual(r.json.suggestion, { checkIn: addDays(d, 3), checkOut: addDays(d, 5), nights: 2, cabins: 1 });
+  // Con disponibilidad no hay sugerencia
+  const ok = await req('hostaldemo.cl', 'GET', `/api/availability?checkIn=${addDays(d, 10)}&checkOut=${addDays(d, 12)}&guests=2`);
+  assert.equal(ok.json.suggestion, null);
+});
+
 test('las sesiones de admin no sirven en otro cliente', async () => {
   const login = await req('cabanasconguillio.com', 'POST', '/api/admin/login', { body: { email: 'admin@conguillio.test', password: PW } });
   assert.equal(login.status, 200);

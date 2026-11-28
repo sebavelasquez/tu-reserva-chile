@@ -290,3 +290,49 @@ h1, h2, h3, h4 { color: var(--c-text); font-family: var(--sys); }
   .rules li { grid-template-columns: 1fr; gap: 4px; }
   .place { grid-template-columns: 1fr; gap: 8px; }
 }
+
+/* ---------- Animaciones al hacer scroll ---------- */
+/* Fotos que aparecen "abriéndose" desde el centro, escalonadas (core.js agrega .is-in) */
+[data-reveal="clip"] { opacity: 1; transform: none; clip-path: inset(10% 10% 10% 10%); transition: clip-path 1s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--d, 0s); }
+[data-reveal="clip"].is-in { clip-path: inset(0 0 0 0); }
+[data-reveal="clip"] img { scale: 1.15; transition: scale 1.4s cubic-bezier(.2, .7, .2, 1), filter .2s; transition-delay: var(--d, 0s); }
+[data-reveal="clip"].is-in img { scale: 1; }
+/* Parallax interno: la foto es más alta que su marco y se desliza con el scroll */
+.cr-gallery__item img[data-parallax-img], .cr-feature__media img[data-parallax-img] { height: 116%; margin-top: -8%; }
+.cr-feature__media img[data-parallax-img] { inset: -8% 0 auto; }
+.cr-hero__media video { transform-origin: 50% 60%; }
+
+/* Tira de la parcela: carrusel automático */
+.cr-strip { overflow: hidden; display: block; padding-bottom: 0; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.cr-strip__track { display: flex; gap: 8px; width: max-content; will-change: transform; }
+.cr-strip__track img { width: 340px; cursor: zoom-in; transition: filter .2s; }
+.cr-strip__track img:hover { filter: brightness(.92); }
+@media (max-width: 768px) { .cr-strip__track img { width: 240px; } }
+
+/* Carrusel dentro de un recuadro (¿Y si llueve?) */
+.cr-slides { overflow: hidden; }
+.cr-slides img { opacity: 0; transition: opacity .8s ease, scale 6s linear; scale: 1.06; cursor: zoom-in; }
+.cr-slides img.is-active { opacity: 1; scale: 1; }
+.cr-slides__nav { position: absolute; top: 50%; margin-top: -20px; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--c-border); background: var(--c-bg); color: var(--c-text); font-size: 22px; line-height: 1; cursor: pointer; z-index: 2; box-shadow: var(--shadow-low); }
+.cr-slides__nav:hover { background: var(--c-surface); }
+.cr-slides__nav--prev { left: 12px; }
+.cr-slides__nav--next { right: 12px; }
+.cr-slides__dots { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 6px; z-index: 2; }
+.cr-slides__dots button { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .6); cursor: pointer; }
+.cr-slides__dots button[aria-current="true"] { background: #fff; width: 24px; border-radius: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal="clip"], [data-reveal="clip"] img { clip-path: none; scale: 1; transition: none; }
+  .cr-slides img { transition: none; }
+}
+
+/* ---------- Qué hacer: tarjetas con foto (Wikimedia Commons, con crédito) ---------- */
+.place { padding: 0 24px 24px; overflow: hidden; align-content: start; }
+.place__media { grid-column: 1 / -1; margin: 0 -24px 8px; aspect-ratio: 16 / 9; position: relative; overflow: hidden; background: var(--c-surface); }
+.place__media img { position: absolute; left: 0; top: -8%; width: 100%; height: 116%; object-fit: cover; transition: scale .8s cubic-bezier(.2, .7, .2, 1); }
+.place:hover .place__media img { scale: 1.05; }
+.place__media figcaption { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(36, 39, 39, .72); color: #fff; font-size: 12px; }
+.place__media figcaption a { color: #fff; text-decoration: underline; }
+
+/* Visor de fotos: fondo casi opaco en el color de texto del sistema */
+.lightbox { background: rgba(36, 39, 39, .97); }

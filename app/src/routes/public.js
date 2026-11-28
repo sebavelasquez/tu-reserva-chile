@@ -100,8 +100,29 @@ router.get('/availability', async (req, res) => {
     }
   });
   results.sort((a, b) => Number(b.available) - Number(a.available));
-  res.json({ checkIn, checkOut, guests, results });
+  const onlySlug = typeof req.query.cabin === 'string' ? req.query.cabin.slice(0, 60) : ''; // ficha de un alojamiento
+  // Sin nada disponible: sugerir las próximas fechas con la misma cantidad de noches (hasta 120 días después)
+  const suggestion = results.some((r) => r.available && (!onlySlug || r.cabin.slug === onlySlug)) ? null : nextAvailable(checkIn, checkOut, guests, onlySlug);
+  res.json({ checkIn, checkOut, guests, results, suggestion });
 });
+
+/** Primer rango libre que empieza después de checkIn, con las mismas noches, en algún alojamiento con capacidad. */
+function nextAvailable(checkIn, checkOut, guests, onlySlug = '') {
+  const nights = Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000);
+  const cabins = core.listCabins().filter((c) => guests <= c.capacity && (!onlySlug || c.slug === onlySlug));
+  if (!cabins.length || nights < 1) return null;
+  for (let i = 1; i <= 120; i++) {
+    const ci = addDays(checkIn, i);
+    const co = addDays(ci, nights);
+    try { core.validateStay(null, ci, co, guests); } catch { continue; }
+    const free = cabins.filter((c) => {
+      if (!core.isAvailable(c.id, ci, co)) return false;
+      try { core.quote(c, ci, co, guests, []); return true; } catch { return false; }
+    });
+    if (free.length) return { checkIn: ci, checkOut: co, nights, cabins: free.length };
+  }
+  return null;
+}
 
 const extrasSchema = z.array(z.object({ id: z.coerce.number().int().positive(), qty: z.coerce.number().int().min(0).max(20) })).max(20).default([]);
 
