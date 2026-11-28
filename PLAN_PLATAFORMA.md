@@ -51,7 +51,7 @@
 - Etapa de prueba: cada cliente se despliega como una app Node.js en **Hostinger Unlimited** (hasta 5 apps), con su propio dominio. Costo extra: $0.
 - Antes de vender, hacer un **despliegue de prueba** en Hostinger para confirmar que la base SQLite se conserva entre actualizaciones.
 - Paso al VPS cuando haya ~3–5 clientes pagando (sus mensualidades cubren el VPS) o cuando mantener copias separadas sea pesado. La migración es copiar el archivo de datos de cada cliente al VPS y cambiar su DNS; el código es el mismo.
-- **Atajo a probar:** el plan Unlimited permite hasta 100 *dominios aparcados*. Si Hostinger deja aparcarlos sobre una app Node.js (y les da HTTPS), una sola app atendería a varios clientes sin VPS. Verificarlo en el primer despliegue de prueba.
+- **Atajo probado (2026-11-28): no funciona** — Hostinger no permite dominios aparcados en Web Apps Node.js. Antes: el plan Unlimited permite hasta 100 *dominios aparcados*. Si Hostinger deja aparcarlos sobre una app Node.js (y les da HTTPS), una sola app atendería a varios clientes sin VPS. Verificarlo en el primer despliegue de prueba.
 - Alternativa gratuita para experimentar: Oracle Cloud "Always Free" (VPS gratis, pide tarjeta para registrarse y a veces no hay cupo). No recomendado para clientes reales.
 
 ## 3. Costos aproximados mensuales (verificar precios al contratar)
