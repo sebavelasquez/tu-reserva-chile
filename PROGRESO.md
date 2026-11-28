@@ -56,3 +56,10 @@
   - Datos del huésped: País (lista con código telefónico automático), "RUT / DNI" (valida DV sólo si tiene formato RUT).
   - Pagos: Webpay + Mercado Pago + transferencia (retención 24 h, datos bancarios, confirmación manual en el panel, correos). Reembolsos por pasarela en el panel.
   - Email visible en Contacto; borrador tipo de cancelación; correo de pruebas → Sebastián.
+
+## Operación (acordado 2026-11-28)
+- **Fuente de verdad:** carpeta local = GitHub tras cada push. NO están en GitHub: `app/.env`, `app/.env.hostinger` (SECRETS_KEY + admin de la prueba → respaldar en gestor de contraseñas), `app/data/` (bases locales), `media_raw/`. Otro PC: `git clone` + leer este archivo.
+- **Datos locales ≠ producción:** lo que se carga en el panel local no viaja a Hostinger; el contenido de cada cliente se carga en SU panel publicado. Por GitHub viaja sólo código y diseños a medida.
+- **Si el dueño acepta:** definir precios/cancelación/medio de pago → sitio de producción (ALLOW_TEST_PAYMENTS=false, SMTP, base limpia) → admin del dueño → restaurar su contacto en Ajustes → credenciales de pago → pago real mínimo + reembolso → redirecciones 301 de URLs Wix (/mi-lugar, /contactame, /conguillio, /que-hacer-en-melipeuco) → DNS en Wix → Search Console → capacitación → recién entonces cancelar Wix.
+- **Nuevo cliente (tema base):** reunir logo/fotos/textos/unidades/precios/contacto/pago → nuevo Web App en Hostinger (modo single, DEFAULT_TENANT=<slug>, mismo repo) → `<slug>.tureservachile.cl` o dominio propio → crear admin → cargar todo en su panel (Mi sitio, Alojamientos, Pagos, Ajustes). Diseño a medida = carpeta `tenants/<slug>/` en el repo.
+- **Modelo de negocio propuesto (referencial, validar):** implementación única (tema base ~150–300 mil CLP; a medida ~400–800 mil) + mensualidad ~15–35 mil CLP (hosting, SSL, respaldos, actualizaciones, soporte y cambios menores); cambios mayores por hora/paquete. Opción "servidor propio" con pago único más alto sin mantención.
