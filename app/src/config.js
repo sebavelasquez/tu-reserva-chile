@@ -6,10 +6,26 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true
 const env = process.env;
 const isProd = env.NODE_ENV === 'production';
 
+/** Limpia BASE_URL (comillas, espacios, barra final). Devuelve '' si no es una URL http(s) válida. */
+function cleanBaseUrl(raw) {
+  const v = String(raw || '').trim().replace(/^["']|["']$/g, '').trim().replace(/\/+$/, '');
+  if (!v) return '';
+  try {
+    const u = new URL(v);
+    if (!['http:', 'https:'].includes(u.protocol) || /REEMPLAZAR/i.test(v)) throw new Error('inválida');
+    if (isProd && u.protocol !== 'https:') throw new Error('debe ser https');
+    return u.origin;
+  } catch (e) {
+    console.warn(`[config] BASE_URL ignorada (${e.message}): se usará el dominio de cada visita.`);
+    return '';
+  }
+}
+
 const config = {
   isProd,
   port: Number(env.PORT || 3000),
-  baseUrl: (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, ''),
+  // URL pública fija (opcional). Si falta o no es válida, se usa el dominio de cada visita.
+  baseUrl: cleanBaseUrl(env.BASE_URL),
   // Datos persistentes (bases de cada cliente + plataforma). En producción: fuera de la carpeta que se redespliega.
   // Producción sin DATA_DIR: ~/tureserva-data (fuera de la carpeta que Hostinger reemplaza en cada despliegue).
   dataDir: path.resolve(env.DATA_DIR || (isProd ? path.join(os.homedir(), 'tureserva-data') : path.join(__dirname, '..', 'data'))),
@@ -18,7 +34,8 @@ const config = {
   defaultTenant: env.DEFAULT_TENANT || 'conguillio',
   platformName: env.PLATFORM_NAME || 'Tu Reserva Chile',
   platformDomain: (env.PLATFORM_DOMAIN || 'tureservachile.cl').toLowerCase(),
-  trustProxy: env.TRUST_PROXY || (isProd ? 1 : false),
+  // Nº de proxies delante de la app (Hostinger: CDN + LiteSpeed). Número = saltos; texto = lista de IPs.
+  trustProxy: /^\d+$/.test(env.TRUST_PROXY || '') ? Number(env.TRUST_PROXY) : (env.TRUST_PROXY || (isProd ? 1 : false)),
   timezone: 'America/Santiago',
 
   // Las credenciales de pago son de CADA cliente (panel → Pagos, cifradas con SECRETS_KEY).
@@ -43,9 +60,6 @@ const config = {
 };
 
 if (isProd) {
-  if (config.tenantMode === 'single' && !config.baseUrl.startsWith('https://')) {
-    throw new Error('En producción (modo single) BASE_URL debe usar https://');
-  }
   if (!env.SECRETS_KEY) throw new Error('En producción falta SECRETS_KEY (32 bytes en base64) para cifrar credenciales de pago.');
 }
 

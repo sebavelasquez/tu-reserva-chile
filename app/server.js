@@ -132,7 +132,9 @@ function createApp() {
   // ---------- ¿Qué cliente es? (por dominio) ----------
   app.use((req, res, next) => {
     const r = platform.resolveHost(req.get('host'));
-    req.siteUrl = config.tenantMode === 'single' ? config.baseUrl : `${req.protocol}://${req.get('host')}`;
+    // URL del sitio: BASE_URL si es válida (modo single); si no, el dominio de la visita.
+    req.siteUrl = config.tenantMode === 'single' && config.baseUrl ? config.baseUrl
+      : `${config.isProd ? 'https' : req.protocol}://${req.get('host')}`; // en producción siempre https
     if (!r) return res.status(404).type('text').send('Sitio no encontrado.');
     if (r.type === 'platform') { req.isPlatform = true; return next(); }
     if (r.tenant.status !== 'active') return res.status(503).type('text').send('Este sitio no está disponible temporalmente.');
@@ -177,7 +179,9 @@ function createApp() {
   app.get('/api/health', (req, res) => {
     let storage = 'ok';
     try { fs.accessSync(config.dataDir, fs.constants.W_OK); db.prepare('SELECT 1').get(); } catch { storage = 'error'; }
-    res.set('Cache-Control', 'no-store').json({ ok: storage === 'ok', storage, uptimeSec: Math.round(process.uptime()), bookings: db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n });
+    // proxy: sólo cantidades, para calibrar TRUST_PROXY (no se exponen IPs)
+    const xff = String(req.get('x-forwarded-for') || '').split(',').filter((x) => x.trim()).length;
+    res.set('Cache-Control', 'no-store').json({ ok: storage === 'ok', storage, uptimeSec: Math.round(process.uptime()), bookings: db.prepare('SELECT COUNT(*) AS n FROM bookings').get().n, proxy: { forwardedHops: xff, protocol: req.protocol, secure: req.secure } });
   });
 
   app.use('/api/admin', require('./src/routes/admin'));
