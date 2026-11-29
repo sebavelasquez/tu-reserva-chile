@@ -32,7 +32,26 @@ const loginLimiter = rateLimit({
 router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 const dateStr = z.string().refine(isValidDate, 'Fecha inválida');
-const bad = (res, p) => res.status(400).json({ error: p.error.issues.map((i) => `${i.path.join('.') || 'dato'}: ${i.message}`).join(' · ') });
+// Errores de validación en palabras simples (el panel lo usan personas sin conocimientos técnicos).
+const FIELD_LABELS = {
+  email: 'Email', whatsapp: 'WhatsApp', phone: 'Teléfono', address: 'Dirección', booking_note: 'Nota para quien reserva',
+  hold_minutes: 'Minutos para terminar el pago', max_nights: 'Máximo de noches por reserva', min_advance_days: 'Días de anticipación mínima',
+  check_in_time: 'Hora check-in', check_out_time: 'Hora check-out', name: 'Nombre', description: 'Descripción',
+  price: 'Precio', compare_price: 'Precio normal tachado', max_qty: 'Cantidad máxima', min_nights: 'Noches mínimas', sort: 'Orden',
+  valid_from: 'Válido desde', valid_to: 'Válido hasta', image: 'Foto', base_price: 'Precio noche (dom–jue)', weekend_price: 'Precio noche (vie–sáb)',
+  capacity: 'Capacidad máxima', included_guests: 'Huéspedes incluidos', extra_guest_price: 'Cobro por huésped adicional', start: 'Desde', end: 'Hasta',
+  transfer_hours: 'Horas para transferir', transfer_info: 'Datos para transferir',
+};
+function friendlyIssue(i) {
+  const field = FIELD_LABELS[i.path[i.path.length - 1]] || i.path.join('.') || 'Dato';
+  if (!/^(Invalid|Too |Expected|Unrecognized)/.test(i.message)) return i.message.includes(':') ? i.message : `${field}: ${i.message}`; // mensaje propio, ya en español
+  if (i.code === 'too_small') return i.origin === 'string' ? `${field}: está vacío o es muy corto` : `${field}: el mínimo es ${i.minimum}`;
+  if (i.code === 'too_big') return i.origin === 'string' ? `${field}: es demasiado largo (máx. ${i.maximum} caracteres)` : `${field}: el máximo es ${i.maximum}`;
+  if (i.code === 'invalid_format' && i.format === 'email') return `${field}: no es un email válido`;
+  if (i.code === 'invalid_type') return `${field}: falta completar este dato`;
+  return `${field}: revisa este dato`;
+}
+const bad = (res, p) => res.status(400).json({ error: p.error.issues.map(friendlyIssue).join(' · ') });
 
 // ---------- Sesión ----------
 router.post('/login', loginLimiter, async (req, res) => {
@@ -468,7 +487,9 @@ const SETTINGS_SCHEMA = z.object({
   min_advance_days: z.coerce.number().int().min(0).max(60),
   check_in_time: z.string().regex(/^\d{2}:\d{2}$/), check_out_time: z.string().regex(/^\d{2}:\d{2}$/),
   whatsapp: z.string().regex(/^$|^\d{8,15}$/, 'WhatsApp: sólo números con código de país, ej: 56912345678'),
-  phone: z.string().trim().max(30), email: z.string().trim().email(),
+  phone: z.string().trim().max(30),
+  // Puede quedar vacío (p. ej. mientras el dueño no entrega su correo): así se pueden guardar los demás ajustes.
+  email: z.string().trim().max(150).refine((v) => !v || z.email().safeParse(v).success, 'Email para avisos: no es un email válido (puedes dejarlo vacío)'),
   address: z.string().trim().max(200), booking_note: z.string().trim().max(600),
 });
 router.get('/settings', (req, res) => res.json(core.getSettings()));

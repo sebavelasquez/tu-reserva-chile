@@ -328,3 +328,21 @@ test('extras: aceptan una foto subida desde el panel', async () => {
   const pub = await req('hostaldemo.cl', 'GET', '/api/extras');
   assert.ok(pub.json.some((e) => e.image === up.json.url && e.is_promo));
 });
+
+test('ajustes: se guardan con el email vacío y los errores salen en palabras simples', async () => {
+  const s = await loginDemo();
+  const cur = (await req('hostaldemo.cl', 'GET', '/api/admin/settings', { cookie: s.cookie })).json;
+  const base = Object.fromEntries(['hold_minutes', 'max_nights', 'min_advance_days', 'check_in_time', 'check_out_time', 'whatsapp', 'phone', 'email', 'address', 'booking_note'].map((k) => [k, cur[k] ?? '']));
+  const ok = await req('hostaldemo.cl', 'PUT', '/api/admin/settings', { ...s, body: { ...base, email: '', check_in_time: '16:00' } });
+  assert.equal(ok.status, 200);
+  const bad = await req('hostaldemo.cl', 'PUT', '/api/admin/settings', { ...s, body: { ...base, email: 'no-es-email', hold_minutes: 5 } });
+  assert.equal(bad.status, 400);
+  assert.match(bad.json.error, /Email para avisos: no es un email válido/);
+  assert.match(bad.json.error, /Minutos para terminar el pago: el mínimo es 10/);
+  assert.doesNotMatch(bad.json.error, /Invalid|Too small/);
+});
+
+test('CSS y JS se revalidan siempre (sin Ctrl+F5 tras una actualización)', async () => {
+  const r = await req('hostaldemo.cl', 'GET', '/css/site.css');
+  assert.equal(r.headers['cache-control'], 'no-cache');
+});

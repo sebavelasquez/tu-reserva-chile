@@ -1,7 +1,7 @@
 /* Canto de Robles — fotos en el visor sin salir de la página y carruseles de fotos */
 document.addEventListener('DOMContentLoaded', () => {
   'use strict';
-  const { $, $$, api, esc, clp, fmtShort, todayStr, lightbox, reduceMotion } = window.CC;
+  const { $, $$, api, esc, clp, parse, todayStr, lightbox, reduceMotion } = window.CC;
 
   // Promo destacada junto al precio: la primera promo activa y vigente (Panel → Extras y promos)
   const promoBox = $('[data-promo]');
@@ -11,11 +11,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const p = list.find((e) => e.is_promo && (!e.valid_to || e.valid_to >= today));
       if (!p) return;
       const per = { per_stay: '', per_night: ' por noche', nightly_qty: ' por noche' }[p.pricing] || '';
-      const cond = [
-        p.min_nights > 1 ? `Reservando ${p.min_nights} noches o más` : '',
-        p.valid_from && p.valid_from > today ? `llegadas desde el ${fmtShort(p.valid_from)}` : '',
-        p.valid_to ? `llegadas hasta el ${fmtShort(p.valid_to)}` : '',
-      ].filter(Boolean).join(' · ');
+      // "15 de diciembre" (con el año sólo si no es el año en curso)
+      const fdate = (s) => {
+        const d = parse(s);
+        return d.toLocaleDateString('es-CL', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+      };
+      const dates = p.valid_from && p.valid_to ? `Para reservas entre el ${fdate(p.valid_from)} y el ${fdate(p.valid_to)}`
+        : p.valid_from ? `Para reservas desde el ${fdate(p.valid_from)}`
+          : p.valid_to ? `Para reservas hasta el ${fdate(p.valid_to)}` : '';
+      const nights = p.min_nights > 1 ? `${p.min_nights} noches o más` : '';
+      const cond = dates && nights ? `${dates}, de ${nights}` : dates || (nights ? `Reservando ${nights}` : '');
       promoBox.classList.toggle('cr-promo--noimg', !p.image);
       promoBox.innerHTML = `${p.image ? `<img class="cr-promo__img" src="${esc(p.image)}" alt="" loading="lazy">` : ''}
         <div><span class="cr-promo__tag">🎁 Promoción</span>

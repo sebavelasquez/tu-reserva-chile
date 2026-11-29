@@ -231,6 +231,54 @@
     requestTick();
   }
 
+  // ---------- Fila deslizable (data-rail > data-rail-track): rueda del mouse, arrastre y flechas ----------
+  // La rueda mueve la fila hacia el lado mientras quede contenido; al llegar al final, sigue la página.
+  function initRail(rail) {
+    const track = $('[data-rail-track]', rail);
+    if (!track || rail.dataset.railReady) return;
+    rail.dataset.railReady = '1';
+    rail.insertAdjacentHTML('beforeend', `<div class="rail__nav"><button type="button" class="rail__btn" data-rail-prev aria-label="Anteriores">‹</button><button type="button" class="rail__btn" data-rail-next aria-label="Siguientes">›</button></div>`);
+    const prev = $('[data-rail-prev]', rail);
+    const next = $('[data-rail-next]', rail);
+    const max = () => track.scrollWidth - track.clientWidth;
+    const update = () => {
+      const m = max();
+      rail.classList.toggle('is-scrollable', m > 4);
+      prev.disabled = track.scrollLeft <= 4;
+      next.disabled = track.scrollLeft >= m - 4;
+    };
+    const step = () => (track.firstElementChild ? track.firstElementChild.getBoundingClientRect().width + 20 : track.clientWidth * 0.8);
+    prev.addEventListener('click', () => track.scrollBy({ left: -step(), behavior: reduceMotion ? 'auto' : 'smooth' }));
+    next.addEventListener('click', () => track.scrollBy({ left: step(), behavior: reduceMotion ? 'auto' : 'smooth' }));
+    track.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || max() <= 4) return; // gesto lateral del touchpad: lo maneja el navegador
+      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+      if ((d > 0 && track.scrollLeft >= max() - 2) || (d < 0 && track.scrollLeft <= 2)) return; // en el borde: sigue la página
+      e.preventDefault();
+      track.scrollLeft += d;
+    }, { passive: false });
+    // Arrastrar con el mouse (en pantallas táctiles el dedo ya desliza)
+    let drag = null;
+    track.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || max() <= 4) return;
+      drag = { x: e.clientX, left: track.scrollLeft, moved: false };
+    });
+    addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 4) { drag.moved = true; rail.classList.add('is-dragging'); }
+      track.scrollLeft = drag.left - dx;
+    });
+    addEventListener('pointerup', () => {
+      if (drag && drag.moved) track.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
+      drag = null;
+      rail.classList.remove('is-dragging');
+    });
+    track.addEventListener('scroll', update, { passive: true });
+    new ResizeObserver(update).observe(track);
+    update();
+  }
+
   // ---------- Contadores (data-count, data-decimals) y barras (data-bar = 0..1) ----------
   function initCounters() {
     const els = $$('[data-count]');
@@ -574,13 +622,14 @@
     $('[data-lb="close"]', el).focus();
   }
 
-  window.CC = { KIND_LABEL, KIND_PLURAL, $, $$, api, clp, esc, iso, parse, addDays, diffDays, isDate, fmtShort, fmtLong, todayStr, ICON, cabinCard, RangeCalendar, bindSearch, lightbox, observeReveals, initHScroll, onFrame, requestTick, reduceMotion };
+  window.CC = { KIND_LABEL, KIND_PLURAL, $, $$, api, clp, esc, iso, parse, addDays, diffDays, isDate, fmtShort, fmtLong, todayStr, ICON, cabinCard, RangeCalendar, bindSearch, lightbox, observeReveals, initHScroll, initRail, onFrame, requestTick, reduceMotion };
 
   document.addEventListener('DOMContentLoaded', () => {
     initHeader();
     observeReveals();
     initMotion();
     initCounters();
+    $$('[data-rail]').forEach(initRail);
     initToTop();
     // Videos con botón de reproducir (se cargan sólo al hacer clic)
     $$('[data-video]').forEach((box) => {

@@ -286,7 +286,10 @@ function createApp() {
     dotfiles: 'deny', index: false, redirect: false,
     setHeaders(res, filePath) {
       if (/[\\/]media[\\/]/.test(filePath)) res.set('Cache-Control', 'public, max-age=2592000');
-      else res.set('Cache-Control', config.isProd ? 'public, max-age=3600' : 'no-cache');
+      // CSS y JS: el navegador pregunta siempre si cambió (respuesta 304 si no). Así una actualización
+      // se ve al recargar normal, sin Ctrl+F5.
+      else if (/\.(css|js)$/i.test(filePath)) res.set('Cache-Control', 'no-cache');
+      else res.set('Cache-Control', config.isProd ? 'public, max-age=86400' : 'no-cache');
     },
   };
   const tenantStatic = new Map();

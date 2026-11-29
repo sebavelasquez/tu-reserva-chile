@@ -43,6 +43,13 @@ document.addEventListener('DOMContentLoaded', () => {
     b.setAttribute('aria-expanded', String(open));
   });
 
+  // La rueda del mouse no cambia números (precios, cantidades): con el campo activo, mover la rueda
+  // sólo desplaza la página, sin tocar el valor.
+  document.addEventListener('wheel', (e) => {
+    const el = e.target.closest?.('input[type="number"]');
+    if (el && document.activeElement === el) el.blur();
+  }, { passive: true, capture: true });
+
   // ---------- Modal ----------
   const modal = $('[data-modal]');
   function openModal(title, bodyHtml, buttons = []) {

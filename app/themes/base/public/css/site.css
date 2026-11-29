@@ -751,6 +751,17 @@ p { margin: 0 0 1em; }
 .rv-hl__title { font-size: 20px; margin-bottom: 20px; }
 .rv-hl__list { grid-template-columns: repeat(3, 1fr); }
 .rv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; margin-bottom: 36px; }
+/* Fila deslizable de reseñas (data-rail): rueda del mouse, arrastre, flechas o dedo */
+.rail { position: relative; margin-bottom: 36px; }
+.rail__track.rv-cards { display: flex; gap: 20px; margin: 0; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; padding: 4px 2px 14px; }
+.rail__track.rv-cards > * { flex: 0 0 min(360px, 86%); scroll-snap-align: start; }
+.rail.is-scrollable .rail__track { cursor: grab; }
+.rail.is-dragging .rail__track { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.rail__nav { display: none; justify-content: flex-start; gap: 8px; margin-top: 8px; }
+.rail.is-scrollable .rail__nav { display: flex; }
+.rail__btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 24px; line-height: 1; cursor: pointer; color: var(--ink); display: grid; place-items: center; }
+.rail__btn:hover:not(:disabled) { border-color: var(--ink); }
+.rail__btn:disabled { opacity: .35; cursor: default; }
 .rv-card { margin: 0; padding: 26px; border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; display: flex; flex-direction: column; gap: 14px; }
 .rv-card blockquote { margin: 0; flex: 1; }
 .rv-card blockquote p { margin: 0 0 .6em; line-height: 1.65; }
