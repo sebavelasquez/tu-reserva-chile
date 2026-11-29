@@ -133,10 +133,10 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="ph__actions"><button class="btn btn--primary" data-act="block">Bloquear fechas</button><button class="btn btn--outline" data-act="manual">Reserva manual</button></div></div>
       <div class="kpis">
         <div class="kpi"><span>Ingresos Webpay del mes</span><strong>${clp(d.stats.revenueMonth)}</strong></div>
-        <div class="kpi"><span>Reservas con llegada este mes</span><strong>${d.stats.bookingsMonth}</strong></div>
-        <div class="kpi"><span>Alojamientos ocupados hoy</span><strong>${d.stats.inHouse}</strong></div>
-        <div class="kpi"><span>Pagos online en curso</span><strong>${d.stats.pending}</strong></div>
-        <div class="kpi${d.stats.transfersPending ? ' kpi--warn' : ''}"><span>Transferencias por confirmar</span><strong>${d.stats.transfersPending}</strong></div>
+        <button type="button" class="kpi kpi--link" data-goto="calendar"><span>Reservas con llegada este mes</span><strong>${d.stats.bookingsMonth}</strong><em>Ver calendario →</em></button>
+        <button type="button" class="kpi kpi--link" data-goto="calendar"><span>Alojamientos ocupados hoy</span><strong>${d.stats.inHouse}</strong><em>Ver calendario →</em></button>
+        <button type="button" class="kpi kpi--link" data-goto="bookings" data-filter="pending"><span>Pagos online en curso</span><strong>${d.stats.pending}</strong><em>Ver reservas →</em></button>
+        <button type="button" class="kpi kpi--link${d.stats.transfersPending ? ' kpi--warn' : ''}" data-goto="bookings" data-filter="pending"><span>Transferencias por confirmar</span><strong>${d.stats.transfersPending}</strong><em>${d.stats.transfersPending ? 'Confirmar pagos →' : 'Ver reservas →'}</em></button>
         ${d.stats.needsRefund ? `<div class="kpi kpi--warn"><span>Pagos que requieren devolución manual</span><strong>${d.stats.needsRefund}</strong></div>` : ''}
       </div>
       <div class="card"><h2>Próximas llegadas</h2>${d.arrivals.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Llegada</th><th>Salida</th><th>Alojamiento</th><th>Huésped</th><th>Teléfono</th><th>Pers.</th><th>Total</th><th>Estado</th></tr></thead><tbody>
@@ -145,6 +145,11 @@ document.addEventListener('DOMContentLoaded', () => {
     bindRows();
     $('[data-act="block"]').addEventListener('click', () => blockModal());
     $('[data-act="manual"]').addEventListener('click', () => manualModal());
+    $$('[data-goto]', panel).forEach((k) => k.addEventListener('click', () => {
+      if (k.dataset.goto === 'calendar') calMonth = null; // mes actual
+      bookingsFilter = k.dataset.filter || '';
+      go(k.dataset.goto);
+    }));
   }
 
   function bindRows() { $$('[data-row]', panel).forEach((r) => r.addEventListener('click', () => bookingModal(Number(r.dataset.row)))); }
@@ -484,11 +489,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ---------- Reservas ----------
+  let bookingsFilter = ''; // lo fija el Resumen al tocar un recuadro (ej: "pending")
   async function bookings() {
     panel.innerHTML = `<div class="ph"><div><h1>Reservas</h1><p>Busca por código, nombre, email o teléfono.</p></div><div class="ph__actions"><button class="btn btn--primary" data-act="manual">Reserva manual</button></div></div>
       <div class="toolbar"><input class="input" type="search" data-q placeholder="Buscar…"><select class="input" data-status>
         <option value="active">Activas</option><option value="">Todas</option><option value="paid">Pagadas</option><option value="manual">Manuales</option><option value="pending">Pendientes</option><option value="cancelled">Canceladas</option><option value="failed">Fallidas</option><option value="expired">Expiradas</option><option value="refunded">Reembolsadas</option>
       </select></div><div class="card" data-list><p class="muted">Cargando…</p></div>`;
+    if (bookingsFilter) { $('[data-status]').value = bookingsFilter; bookingsFilter = ''; }
     $('[data-act="manual"]').addEventListener('click', () => manualModal());
     const load = async () => {
       const q = new URLSearchParams({ q: $('[data-q]').value, status: $('[data-status]').value });

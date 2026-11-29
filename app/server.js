@@ -14,7 +14,7 @@ const core = require('./src/booking-core');
 const { createAdmin } = require('./src/auth');
 const { db } = require('./src/db');
 const { getContent, themeCss } = require('./src/content');
-const { siteVars } = require('./src/site-render');
+const { siteVars, lodgingJsonLd } = require('./src/site-render');
 const { testModeActive } = require('./src/payment-config');
 const ical = require('./src/ical');
 
@@ -49,10 +49,12 @@ function render(req, res, view, vars = {}) {
   let html = readView(req.tenant, view).replace(/{{>\s*(\w+)\s*}}/g, (_, p) => readView(req.tenant, `partials/${p}.html`));
   // Secciones desactivadas en "Mi sitio" se eliminan completas
   html = html.replace(/<!--section:(\w+)-->([\s\S]*?)<!--\/section:\1-->/g, (_, k, inner) => (site.sections[k] === false ? '' : inner));
-  // HTML generado en site-render.js (cada dato ya escapado)
-  html = html.replace(/{{{(\w+)}}}/g, (_, k) => site.raw[k] ?? '');
-  // Precio "desde" y noches mínimas de los alojamientos activos (para textos como "Desde $70.000 la noche").
   const cabins = core.listCabins();
+  // Ficha para Google (JSON-LD) sólo en la portada
+  const raw = { ...site.raw, jsonLd: view === 'index.html' ? lodgingJsonLd({ siteUrl: req.siteUrl, name: req.tenant.name, settings, content, cabins }) : '' };
+  // HTML generado en site-render.js (cada dato ya escapado)
+  html = html.replace(/{{{(\w+)}}}/g, (_, k) => raw[k] ?? '');
+  // Precio "desde" y noches mínimas de los alojamientos activos (para textos como "Desde $70.000 la noche").
   const priceFrom = cabins.length ? Math.min(...cabins.map((c) => Math.min(c.base_price, c.weekend_price))) : 0;
   const all = {
     priceFrom: priceFrom ? '$' + priceFrom.toLocaleString('es-CL') : '',
@@ -60,6 +62,8 @@ function render(req, res, view, vars = {}) {
     canonical: req.siteUrl, favicon: content.brand.logo || '/favicon.svg', ogImage: content.hero.image || content.brand.logo || '',
     ...site.vars, ...vars,
   };
+  // WhatsApp, Facebook, etc. necesitan la dirección completa de la foto para la vista previa
+  if (all.ogImage && all.ogImage.startsWith('/')) all.ogImage = req.siteUrl + all.ogImage;
   html = html.replace(/{{(\w+)}}/g, (_, k) => esc(all[k] ?? ''));
   // Aviso visible si algún medio de pago está en modo prueba (los pagos no son reales)
   if (view !== 'admin.html' && testModeActive(settings)) {
@@ -108,7 +112,7 @@ const PAGES = {
   '/que-hacer': ['que-hacer.html', 'Qué hacer', '', 'que-hacer'],
   '/contacto': ['contacto.html', 'Contacto', 'Escríbenos por WhatsApp, email o el formulario.', 'contacto'],
   '/reservar': ['reservar.html', 'Reservar', 'Elige fechas, alojamiento y extras, y paga de forma segura.', 'reservar'],
-  '/reserva/resultado': ['resultado.html', 'Estado de tu reserva', '', 'reservar'],
+  '/reserva/resultado': ['resultado.html', 'Estado de tu reserva', '', 'resultado'],
   '/condiciones': ['condiciones.html', 'Condiciones de reserva', 'Condiciones de reserva, pago y cancelación.', ''],
 };
 const SITEMAP_SKIP = new Set(['/reserva/resultado', '/sobre-mi', '/alojamientos']);

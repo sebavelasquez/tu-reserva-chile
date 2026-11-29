@@ -346,3 +346,17 @@ test('CSS y JS se revalidan siempre (sin Ctrl+F5 tras una actualización)', asyn
   const r = await req('hostaldemo.cl', 'GET', '/css/site.css');
   assert.equal(r.headers['cache-control'], 'no-cache');
 });
+
+test('SEO: la portada trae ficha LodgingBusiness y la foto para compartir con URL completa', async () => {
+  const r = await req('hostaldemo.cl', 'GET', '/');
+  const m = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(r.text);
+  assert.ok(m, 'falta el JSON-LD en la portada');
+  const data = JSON.parse(m[1]);
+  assert.equal(data['@type'], 'LodgingBusiness');
+  assert.equal(data.name, 'Hostal Demo');
+  assert.ok(!('aggregateRating' in data));
+  const og = /<meta property="og:image" content="([^"]*)"/.exec(r.text);
+  assert.ok(!og || og[1] === '' || /^https?:\/\//.test(og[1]), 'og:image debe ser URL completa');
+  const other = await req('hostaldemo.cl', 'GET', '/contacto');
+  assert.doesNotMatch(other.text, /application\/ld\+json/);
+});

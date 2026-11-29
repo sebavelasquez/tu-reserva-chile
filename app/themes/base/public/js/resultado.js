@@ -44,13 +44,45 @@ document.addEventListener('DOMContentLoaded', async () => {
       <h1 class="panel__title">¡Gracias, ${esc(b.name)}! Tus fechas quedan apartadas</h1>
       <p class="panel__sub">Transfiere <strong>${clp(b.total)}</strong> antes del <strong>${esc(until)}</strong> indicando el código <strong>${esc(b.code)}</strong>. Si no recibimos el pago a tiempo, las fechas se liberan.</p>
       <div class="bank-box" data-bank></div>
+      <div class="copy-actions"><button type="button" class="btn btn--primary" data-copy-bank>📋 Copiar datos para transferir</button><button type="button" class="btn btn--outline btn--sm" data-copy-amount>Copiar monto</button></div>
+      <p class="copy-status" data-copy-status role="status" aria-live="polite"></p>
       <div class="summary__dates"><div><small>Llegada</small>${esc(fmtLong(b.checkIn))}</div><div><small>Salida</small>${esc(fmtLong(b.checkOut))}</div></div>
       <ul class="breakdown"><li><span>${esc(b.cabin)} · ${b.nights} ${b.nights === 1 ? 'noche' : 'noches'}</span><span>${clp(b.lodgingTotal)}</span></li>
         ${b.extras.map((e) => `<li><span>${esc(e.name)}${e.qty > 1 ? ` × ${e.qty}` : ''}</span><span>${clp(e.total)}</span></li>`).join('')}
         <li class="total"><span>Total a transferir</span><span>${clp(b.total)}</span></li></ul>
-      <div class="step-actions step-actions--center"><a class="btn btn--primary" href="${esc(wa)}" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a></div>
+      <div class="step-actions step-actions--center"><a class="btn btn--primary" href="${esc(wa)}" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a><a class="btn btn--outline" href="/que-hacer">Planifica tu visita</a></div>
       <p class="note">También te enviamos estos datos por email.</p>`;
     box.querySelector('[data-bank]').textContent = b.transferInfo || '';
+    // Copiar al portapapeles (Windows, Mac, Android, iPhone). Si el navegador no lo permite, se selecciona el texto.
+    const status = box.querySelector('[data-copy-status]');
+    const copy = async (text, okMsg, btn) => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch { /* sin permiso o sitio sin https */ }
+      if (!ok) { // respaldo para navegadores antiguos
+        const ta = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+        document.body.appendChild(ta);
+        ta.select(); ta.setSelectionRange(0, text.length);
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
+        ta.remove();
+      }
+      if (ok) {
+        status.textContent = okMsg;
+        const prev = btn.textContent;
+        btn.textContent = '✓ Copiado';
+        setTimeout(() => { btn.textContent = prev; }, 2500);
+      } else {
+        const sel = getSelection();
+        sel.removeAllRanges();
+        const range = document.createRange();
+        range.selectNodeContents(box.querySelector('[data-bank]'));
+        sel.addRange(range);
+        status.textContent = 'No se pudo copiar automáticamente: los datos quedaron seleccionados, cópialos con el menú del teléfono o Ctrl+C.';
+      }
+    };
+    const bankText = `${(b.transferInfo || '').trim()}\nMonto: ${clp(b.total)}\nComentario / asunto: ${b.code}`;
+    box.querySelector('[data-copy-bank]').addEventListener('click', (e) => copy(bankText, 'Datos copiados: pégalos en la app de tu banco.', e.currentTarget));
+    box.querySelector('[data-copy-amount]').addEventListener('click', (e) => copy(String(b.total), `Monto copiado: ${b.total}`, e.currentTarget));
     return;
   }
   if (p.get('conflict')) {

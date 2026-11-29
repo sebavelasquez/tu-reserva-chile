@@ -132,4 +132,40 @@ function siteVars(tenant, settings, c) {
   return { vars, raw, sections };
 }
 
-module.exports = { siteVars, esc, counter };
+/**
+ * Ficha para Google (datos estructurados JSON-LD, tipo LodgingBusiness) que va en la portada.
+ * La nota de Airbnb NO se incluye: Google no acepta reseñas de terceros publicadas por el propio negocio.
+ */
+function lodgingJsonLd({ siteUrl, name, settings, content: c, cabins }) {
+  const abs = (u) => (u && u.startsWith('/') ? siteUrl + u : u);
+  const images = [...new Set([c.hero.image, ...cabins.flatMap((x) => x.images.slice(0, 4))].filter(Boolean))].slice(0, 8).map(abs);
+  const prices = cabins.flatMap((x) => [x.base_price, x.weekend_price]).filter((n) => n > 0);
+  const clp = (n) => '$' + n.toLocaleString('es-CL');
+  const geo = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(c.location.map_query || '');
+  const amenities = [...new Set(cabins.flatMap((x) => x.amenities))].slice(0, 20)
+    .map((a) => a.replace(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u, '').trim()).filter(Boolean);
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'LodgingBusiness',
+    name,
+    url: siteUrl + '/',
+    description: c.seo.home_description || c.hero.subtitle || c.brand.tagline || undefined,
+    image: images.length ? images : undefined,
+    telephone: settings.phone || (settings.whatsapp ? '+' + settings.whatsapp : undefined),
+    email: settings.email || undefined,
+    address: settings.address ? { '@type': 'PostalAddress', streetAddress: settings.address, addressCountry: 'CL' } : undefined,
+    geo: geo ? { '@type': 'GeoCoordinates', latitude: Number(geo[1]), longitude: Number(geo[2]) } : undefined,
+    priceRange: prices.length ? (Math.min(...prices) === Math.max(...prices) ? `${clp(prices[0])} por noche` : `${clp(Math.min(...prices))} – ${clp(Math.max(...prices))} por noche`) : undefined,
+    currenciesAccepted: 'CLP',
+    checkinTime: settings.check_in_time || undefined,
+    checkoutTime: settings.check_out_time || undefined,
+    numberOfRooms: cabins.length || undefined,
+    amenityFeature: amenities.length ? amenities.map((a) => ({ '@type': 'LocationFeatureSpecification', name: a, value: true })) : undefined,
+    sameAs: [c.social.instagram, c.social.facebook, c.reviews && c.reviews.url].filter(Boolean),
+  };
+  if (!data.sameAs.length) delete data.sameAs;
+  // "<" escapado: el JSON no puede cerrar el <script> aunque un texto traiga "</script>"
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
+module.exports = { siteVars, esc, counter, lodgingJsonLd };

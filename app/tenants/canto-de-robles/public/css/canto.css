@@ -206,6 +206,18 @@ h1, h2, h3, h4 { color: var(--c-text); font-family: var(--sys); }
 
 /* ---------- CTA y pie ---------- */
 .cr-cta { padding-top: 48px; padding-bottom: 48px; }
+/* En la página de resultado de la reserva: sugerencias en vez de "¿Te escapas al bosque?" */
+.cr-cta[data-nav="resultado"], .cr-next { display: none; }
+.cr-next[data-nav="resultado"] { display: block; padding-top: 48px; padding-bottom: 48px; }
+.cr-next__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 20px 0 16px; }
+.cr-next__card { display: flex; flex-direction: column; gap: 4px; color: var(--c-text); text-decoration: none; }
+.cr-next__card figure { margin: 0; position: relative; }
+.cr-next__card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; margin-bottom: 8px; display: block; }
+.cr-next__card figcaption { position: absolute; right: 8px; bottom: 16px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, .45); padding: 2px 6px; border-radius: 6px; }
+.cr-next__card strong { font-size: 17px; font-weight: 600; }
+.cr-next__card:hover strong { text-decoration: underline; }
+.cr-next__time { font-size: 13px; font-weight: 600; color: var(--c-primary); }
+@media (max-width: 700px) { .cr-next__grid { grid-template-columns: 1fr; } }
 .cr-cta__card { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; padding: 40px; border-radius: 16px; background: var(--c-surface); border: 1px solid var(--c-border); }
 .cr-cta__card .cr-muted { margin: 0; }
 .cr-cta__actions { display: flex; gap: 12px; flex-wrap: wrap; }

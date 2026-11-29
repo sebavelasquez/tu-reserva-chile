@@ -377,6 +377,7 @@ p { margin: 0 0 1em; }
 
 /* ---------- CTA + Footer ---------- */
 .cta-band { margin: 12px; border-radius: var(--r-img); background: var(--navy); color: #fff; padding: clamp(48px, 7vw, 88px) 0; position: relative; overflow: hidden; }
+.cta-band[data-nav="resultado"] { display: none; } /* ya reservó: no invitar a reservar de nuevo */
 .cta-band::before { content: ''; position: absolute; right: -10%; top: -60%; width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(106, 164, 233, .35), transparent 65%); }
 .cta-band__inner { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; }
 .cta-band__title { color: #fff; font-weight: 300; font-size: clamp(28px, 3.6vw, 46px); letter-spacing: -0.02em; }
@@ -704,7 +705,9 @@ p { margin: 0 0 1em; }
 .pay-method input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--blue); }
 .pay-method strong { display: block; color: var(--ink); }
 .pay-method small { color: var(--graphite); }
-.bank-box { background: var(--cloud); border-radius: var(--r-card); padding: 16px 18px; text-align: left; white-space: pre-line; margin: 16px 0; font-size: 15px; }
+.bank-box { background: var(--cloud); border-radius: var(--r-card); padding: 16px 18px; text-align: left; white-space: pre-line; margin: 16px 0 12px; font-size: 15px; }
+.copy-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.copy-status { min-height: 1.4em; margin: 8px 0 12px; font-size: 14px; color: var(--teal, #2e8b57); text-align: center; }
 .phone-row .field__err { grid-column: 1 / -1; }
 .facts--stack { grid-template-columns: 1fr; }
 .facts--stack li + li { border-left: 0; border-top: 1px solid var(--line); }
