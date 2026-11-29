@@ -54,16 +54,28 @@ function layout(title, body, settings) {
 </div>`;
 }
 
-/** Envía un correo. Devuelve { ok, error }. Nunca lanza excepción. */
-async function send(to, subject, html, settings) {
+/** Versión en texto plano del HTML (los filtros de spam castigan los correos sólo-HTML). */
+function htmlToText(html) {
+  return String(html)
+    .replace(/<(br|\/p|\/div|\/tr|\/h\d)\s*\/?>/gi, '\n')
+    .replace(/<\/td>\s*<td[^>]*>/gi, ': ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n')
+    .replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Envía un correo. Devuelve { ok, error }. Nunca lanza excepción. replyTo: a quién va la respuesta (por defecto, el email del alojamiento). */
+async function send(to, subject, html, settings, { replyTo: replyToOverride } = {}) {
   if (!to || !EMAIL_RE.test(to)) return { ok: false, error: 'Destinatario inválido' };
   if (!transporter) {
     console.log(`[mail] (SMTP no configurado) Para: ${to} | ${subject}`);
     return { ok: false, error: 'El correo saliente (SMTP) no está configurado en el servidor.' };
   }
-  const replyTo = settings && EMAIL_RE.test(settings.email || '') ? settings.email : undefined;
+  const replyTo = EMAIL_RE.test(replyToOverride || '') ? replyToOverride
+    : settings && EMAIL_RE.test(settings.email || '') ? settings.email : undefined;
   try {
-    await transporter.sendMail({ from: fromHeader(), replyTo, to, subject, html });
+    await transporter.sendMail({ from: fromHeader(), replyTo, to, subject, html, text: htmlToText(html) });
     return { ok: true };
   } catch (e) {
     console.error('[mail] error enviando correo:', e.message);
@@ -71,7 +83,7 @@ async function send(to, subject, html, settings) {
   }
 }
 
-function bookingTable(b, cabinName, extras, settings) {
+function bookingTable(b, cabinName, extras, settings, totalLabel = 'Total pagado') {
   const rows = extras.map((e) => `<tr><td>${esc(e.name)} × ${e.qty}</td><td align="right">${clp(e.total)}</td></tr>`).join('');
   return `<table width="100%" cellpadding="8" style="border-collapse:collapse;border:1px solid #e5e5e5;font-size:14px">
     <tr><td><b>Código</b></td><td align="right"><b>${esc(b.code)}</b></td></tr>
@@ -81,7 +93,7 @@ function bookingTable(b, cabinName, extras, settings) {
     <tr><td>Huéspedes</td><td align="right">${b.guests}</td></tr>
     <tr><td>Alojamiento (${b.nights} noches)</td><td align="right">${clp(b.lodging_total)}</td></tr>
     ${rows}
-    <tr><td><b>Total pagado</b></td><td align="right"><b>${clp(b.total)}</b></td></tr>
+    <tr><td><b>${esc(totalLabel)}</b></td><td align="right"><b>${clp(b.total)}</b></td></tr>
   </table>`;
 }
 
@@ -90,19 +102,28 @@ async function sendBookingConfirmation(b, cabinName, extras, settings) {
   await send(b.guest_email, `Reserva confirmada ${b.code} · ${siteName()}`,
     layout('¡Reserva confirmada!', `<p>Hola ${esc(b.guest_name)}, gracias por reservar en ${esc(siteName())}. Te esperamos.</p>${table}
       <p style="margin-top:16px">¿Dudas? Responde este correo${settings.phone ? ` o escríbenos por WhatsApp al ${esc(settings.phone)}` : ''}.</p>`, settings), settings);
-  await send(ownerOf(settings), `Nueva reserva pagada ${b.code} · ${cabinName}`,
-    layout('Nueva reserva pagada', `${table}<p style="margin-top:16px">Pago: ${esc(b.payment_method)} · País: ${esc(b.guest_country || '—')}<br>Huésped: ${esc(b.guest_name)} · ${esc(b.guest_phone)} · ${esc(b.guest_email)}${b.notes ? `<br>Notas: ${esc(b.notes)}` : ''}</p>`, settings), settings);
+  // Aviso al dueño: "Responder" le escribe directo al huésped
+  await send(ownerOf(settings), `Nueva reserva ${b.code} · ${cabinName}`,
+    layout('Nueva reserva pagada', `${table}<p style="margin-top:16px">Pago: ${esc(b.payment_method)} · País: ${esc(b.guest_country || '—')}<br>Huésped: ${esc(b.guest_name)} · ${esc(b.guest_phone)} · ${esc(b.guest_email)}${b.notes ? `<br>Notas: ${esc(b.notes)}` : ''}</p>
+      <p style="color:#777;font-size:13px">Si respondes este correo, le escribes directamente al huésped.</p>`, settings), settings, { replyTo: b.guest_email });
 }
 
-async function sendTransferInstructions(b, cabinName, settings) {
-  const until = new Date(b.expires_at).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'full', timeStyle: 'short' });
+async function sendTransferInstructions(b, cabinName, settings, extras = []) {
+  const until = new Date(b.expires_at).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'full', timeStyle: 'short' }).replace(/\.$/, ''); // "p. m." sin punto final (sigue un punto en la frase)
   const body = `<p>Hola ${esc(b.guest_name)}, tus fechas en <b>${esc(cabinName)}</b> (${esc(b.check_in)} al ${esc(b.check_out)}) quedan reservadas hasta el <b>${esc(until)}</b>.</p>
   <p>Para confirmar, transfiere <b>${clp(b.total)}</b> indicando el código <b>${esc(b.code)}</b>:</p>
   <div style="background:#f6f6f6;padding:12px 14px;border-radius:8px;white-space:pre-line">${esc(settings.transfer_info)}</div>
   <p>Luego envía el comprobante respondiendo este correo${settings.phone ? ` o por WhatsApp al ${esc(settings.phone)}` : ''}. Si no recibimos el pago a tiempo, las fechas se liberan automáticamente.</p>`;
   await send(b.guest_email, `Reserva ${b.code}: datos para transferir · ${siteName()}`, layout('Recibimos tu reserva', body, settings), settings);
-  await send(ownerOf(settings), `Reserva por transferencia ${b.code} · ${cabinName} · ${clp(b.total)}`,
-    layout('Reserva por transferencia', `${body}<p>Huésped: ${esc(b.guest_name)} · ${esc(b.guest_phone)} · ${esc(b.guest_email)} · ${esc(b.guest_country || '')}</p><p>Cuando llegue el pago, confírmalo en el panel (Reservas → detalle → "Confirmar pago recibido").</p>`, settings), settings);
+  // Aviso al dueño: un resumen SIN los datos bancarios ni la instrucción de transferir (eso, repetido
+  // en un correo al propio dueño, se parece a una estafa y los filtros lo mandan a spam).
+  const owner = `<p><b>${esc(b.guest_name)}</b> reservó y pagará por transferencia. Las fechas quedan apartadas hasta el <b>${esc(until)}</b>.</p>
+  ${bookingTable(b, cabinName, extras, settings, 'Total de la reserva')}
+  <p style="margin-top:16px">Huésped: ${esc(b.guest_name)} · ${esc(b.guest_phone)} · ${esc(b.guest_email)}${b.guest_country ? ` · ${esc(b.guest_country)}` : ''}${b.notes ? `<br>Notas: ${esc(b.notes)}` : ''}</p>
+  <p>Cuando recibas el pago, confírmalo en el panel: <b>Resumen → Transferencias por confirmar</b>. Si no llega a tiempo, las fechas se liberan solas.</p>
+  <p style="color:#777;font-size:13px">Si respondes este correo, le escribes directamente al huésped.</p>`;
+  await send(ownerOf(settings), `Nueva reserva ${b.code} · ${cabinName} (pendiente de pago)`,
+    layout('Nueva reserva por transferencia', owner, settings), settings, { replyTo: b.guest_email });
 }
 
 async function sendContactNotice(m, settings) {

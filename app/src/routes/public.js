@@ -233,7 +233,8 @@ router.post('/bookings', bookingLimiter, async (req, res) => {
   if (d.paymentMethod === 'transfer') {
     audit('public', 'booking.transfer', { code: booking.code, total: booking.total }, req.ip);
     const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(booking.id);
-    mail.sendTransferInstructions(b, cabin.name, settings);
+    const extras = db.prepare('SELECT name, qty, total FROM booking_extras WHERE booking_id = ?').all(b.id);
+    mail.sendTransferInstructions(b, cabin.name, settings, extras);
     return res.json({ redirect: resultPath, code: booking.code });
   }
   try {
