@@ -308,6 +308,29 @@ document.addEventListener('DOMContentLoaded', () => {
     (d.external || []).filter((e) => shownIds.has(e.cabin_id)).forEach((e) => { for (let x = e.start_date; x < e.end_date; x = addDays(x, 1)) add(x, { type: 'external', label: e.source, cabin: e.cabin_id, start: e.start_date, end: e.end_date, ref: { external: e.id } }); });
 
     const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+    // Carriles: dentro de cada semana, cada reserva/bloqueo ocupa SIEMPRE la misma fila,
+    // así la barra es continua aunque ese día haya otras reservas (llegadas y salidas el mismo día).
+    const keyOf = (it) => (it.ref.booking ? `b${it.ref.booking}` : it.ref.block ? `k${it.ref.block}` : `e${it.ref.external}`);
+    const laneOf = new Map(); // `${semana}|${clave}` → fila
+    const lanesInWeek = [];
+    for (let w = 0; w < 6; w++) {
+      const week = days.slice(w * 7, w * 7 + 7);
+      const segs = new Map(); // clave → { first, last }
+      week.forEach((x, i) => (nights.get(x) || []).forEach((it) => {
+        const k = keyOf(it);
+        const s = segs.get(k) || { first: i, last: i, cabin: it.cabin };
+        s.last = i;
+        segs.set(k, s);
+      }));
+      const busyUntil = []; // por fila: último día ocupado
+      [...segs.entries()].sort((a, b) => a[1].first - b[1].first || a[1].cabin - b[1].cabin).forEach(([k, s]) => {
+        let lane = busyUntil.findIndex((last) => last < s.first);
+        if (lane === -1) lane = busyUntil.length;
+        busyUntil[lane] = s.last;
+        laneOf.set(`${w}|${k}`, lane);
+      });
+      lanesInWeek[w] = busyUntil.length;
+    }
     const monthKey = calMonth.slice(0, 7);
     const title = first.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
     panel.innerHTML = `
@@ -323,12 +346,16 @@ document.addEventListener('DOMContentLoaded', () => {
       ${calLegend()}
       <div class="cal-month">
         <div class="cal-month__head">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((x) => `<div>${x}</div>`).join('')}</div>
-        <div class="cal-month__grid">${days.map((x) => {
+        <div class="cal-month__grid">${days.map((x, di) => {
           const dt = parse(x);
-          const items = (nights.get(x) || []).sort((a, b) => a.cabin - b.cabin);
+          const w = Math.floor(di / 7);
+          const items = nights.get(x) || [];
           const weekStart = dt.getDay() === 1;
           const cls = ['cal-day', x.slice(0, 7) !== monthKey ? 'is-out' : '', x === today ? 'is-today' : '', dt.getDay() === 0 || dt.getDay() === 6 ? 'is-we' : ''].join(' ');
-          const chips = items.map((it) => {
+          const rows = Array(lanesInWeek[w]).fill(null);
+          items.forEach((it) => { rows[laneOf.get(`${w}|${keyOf(it)}`)] = it; });
+          const chips = rows.map((it) => {
+            if (!it) return '<span class="cal-chip cal-chip--empty" aria-hidden="true"></span>'; // fila libre: mantiene alineadas las demás
             const isStart = x === it.start || weekStart;
             const isEnd = addDays(x, 1) === it.end || dt.getDay() === 0;
             const text = isStart ? `${calCabin || single ? '' : cabName(it.cabin) + ': '}${it.label}` : '';
@@ -338,7 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const free = shown.length - new Set(items.map((it) => it.cabin)).size;
           const outTxt = outs.has(x) && (single || calCabin) ? `<span class="cal-day__out">Sale ${esc(outs.get(x).join(', '))}</span>` : '';
           const freeTxt = !single && !calCabin && items.length && free > 0 && x >= today ? `<span class="cal-day__free">${free} libre${free > 1 ? 's' : ''}</span>` : '';
-          return `<div class="${cls}" data-day="${x}" role="button" tabindex="0" aria-label="${esc(dt.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }))}${items.length ? ', ' + items.length + ' ocupado(s)' : ', libre'}"><span class="cal-day__n"><span>${dt.getDate()}</span></span>${outTxt}${chips}${freeTxt}</div>`;
+          return `<div class="${cls}" data-day="${x}" role="button" tabindex="0" aria-label="${esc(dt.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }))}${items.length ? ', ' + items.length + ' ocupado(s)' : ', libre'}"><span class="cal-day__n"><span>${dt.getDate()}</span>${outTxt}</span>${chips}${freeTxt}</div>`;
         }).join('')}</div>
       </div>
       <p class="cal-hint" data-cal-hint>Para bloquear o anotar una reserva: toca el día de llegada y luego la última noche. Las fechas de Airbnb/Booking aparecen en rosado y se actualizan solas.</p>`;
