@@ -490,6 +490,18 @@ p { margin: 0 0 1em; }
 .breakdown .total { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; font-weight: 800; color: var(--ink); font-size: 17px; }
 .breakdown .total span:first-child { color: var(--ink); }
 .breakdown .promo span { color: var(--teal) !important; font-weight: 700; }
+/* Promo como gancho en los resultados de búsqueda (antes de elegir alojamiento) */
+.promo-hook { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin: 4px 0 16px; border-radius: 14px; background: #eaf7f1; border: 1px solid #b9e4cf; }
+.promo-hook--almost { background: #fff8e8; border-color: #f0dca6; }
+.promo-hook__img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; }
+.promo-hook__icon { font-size: 34px; line-height: 1; flex: none; }
+.promo-hook__text { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 15px; }
+.promo-hook__tag { flex-basis: 100%; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--teal); }
+.promo-hook--almost .promo-hook__tag { color: #9a6b00; }
+.promo-hook__price del { color: var(--graphite); }
+.promo-hook__price strong { color: var(--ink); }
+.promo-hook__note { flex-basis: 100%; font-size: 13px; color: var(--graphite); }
+@media (max-width: 560px) { .promo-hook { flex-wrap: wrap; } .promo-hook .btn { width: 100%; } }
 .note { font-size: 13px; color: var(--graphite); margin: 12px 0 0; text-align: center; }
 .alert { border-radius: var(--r-ctrl); padding: 12px 14px; font-size: 14.5px; margin: 12px 0; }
 .alert--error { background: #fdecea; color: #8a1f13; }

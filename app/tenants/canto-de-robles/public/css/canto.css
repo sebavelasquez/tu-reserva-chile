@@ -295,6 +295,9 @@ h1, h2, h3, h4 { color: var(--c-text); font-family: var(--sys); }
   .search-pill__field { border: 1px solid var(--c-border); }
   .search-pill__field[data-open="guests"], .search-pill__submit { grid-column: span 2; }
   .search-pill__submit { justify-content: center; margin-top: 4px; }
+  /* Buscador de la página Reservar: en dos columnas, con borde de tarjeta (no de píldora) */
+  .search-inline { grid-template-columns: 1fr 1fr; gap: 4px; border-radius: 16px; padding: 8px; }
+  .search-inline [data-open="guests"], .search-inline .search-pill__submit { grid-column: span 2; }
   .cr-summary { flex-direction: column; align-items: flex-start; }
   .cr-gallery { grid-template-columns: 1fr 1fr; grid-template-rows: 240px 140px 140px; }
   .cr-gallery__item--big { grid-column: span 2; grid-row: auto; border-radius: 16px 16px 0 0; }

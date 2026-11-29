@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
   'use strict';
-  const { $, $$, api, esc, clp, bindSearch, fmtLong, ICON } = window.CC;
+  const { $, $$, api, esc, clp, bindSearch, fmtLong, addDays, diffDays, parse, ICON } = window.CC;
 
   const S = { step: 1, checkIn: null, checkOut: null, guests: 2, cabin: null, cabins: [], extras: new Map(), quote: null, eligible: [] };
   const resultsBox = $('[data-results]');
@@ -52,6 +52,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const r = await api(`/api/availability?${new URLSearchParams({ checkIn: S.checkIn, checkOut: S.checkOut, guests: S.guests })}`);
       S.cabins = r.results;
       S.suggestion = r.suggestion || null;
+      await promosReady; // la promo se muestra junto con los resultados
       renderResults();
       if (preselect) {
         const hit = r.results.find((x) => x.cabin.slug === preselect);
@@ -63,10 +64,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // ---------- Promociones como gancho en los resultados ----------
+  // Se muestran ANTES de elegir alojamiento si las fechas caen en la vigencia de la promo.
+  // Si las fechas calzan pero faltan noches, se invita a alargar la estadía.
+  let promos = [];
+  const promosReady = api('/api/extras').then((list) => { promos = list.filter((e) => e.is_promo); }).catch(() => {});
+  const longDate = (d) => parse(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' });
+  function promoHook() {
+    if (!S.checkIn || !S.checkOut || !promos.length) return '';
+    const nights = diffDays(S.checkIn, S.checkOut);
+    const inDates = (p) => (!p.valid_from || S.checkIn >= p.valid_from) && (!p.valid_to || S.checkIn <= p.valid_to);
+    const per = (p) => ({ per_night: ' por noche', nightly_qty: ' por noche' }[p.pricing] || '');
+    return promos.filter(inDates).slice(0, 2).map((p) => {
+      const ok = nights >= (p.min_nights || 1);
+      const price = `${p.compare_price ? `<del>${clp(p.compare_price)}</del> ` : ''}<strong>${clp(p.price)}</strong>${per(p)}`;
+      const until = p.valid_to ? ` Para reservas hasta el ${esc(longDate(p.valid_to))}.` : '';
+      return `<div class="promo-hook${ok ? '' : ' promo-hook--almost'}">
+        ${p.image ? `<img class="promo-hook__img" src="${esc(p.image)}" alt="" loading="lazy">` : '<span class="promo-hook__icon" aria-hidden="true">🎁</span>'}
+        <div class="promo-hook__text">
+          <span class="promo-hook__tag">${ok ? 'Promoción para tus fechas' : `Promoción desde ${p.min_nights} noches`}</span>
+          <strong>${esc(p.name.replace(/^Promo:\s*/i, ''))}</strong> <span class="promo-hook__price">${price}</span>
+          <span class="promo-hook__note">${ok ? `La puedes agregar en el siguiente paso, al elegir la cabaña.${until}` : `${p.min_nights - nights > 1 ? `Te faltan ${p.min_nights - nights} noches` : 'Te falta 1 noche'} para aprovecharla.${until}`}</span>
+        </div>
+        ${ok ? '' : `<button type="button" class="btn btn--outline btn--sm" data-promo-nights="${p.min_nights}">Ver con ${p.min_nights} noches</button>`}
+      </div>`;
+    }).join('');
+  }
+
   function renderResults() {
     const avail = S.cabins.filter((x) => x.available).length;
     const sug = !avail && S.suggestion;
     resultsBox.innerHTML = `<p class="note results-count">${avail ? `${avail} alojamiento${avail > 1 ? 's' : ''} disponible${avail > 1 ? 's' : ''} para ${S.guests} huésped${S.guests > 1 ? 'es' : ''}` : 'No hay disponibilidad en esas fechas.'}</p>
+      ${avail ? promoHook() : ''}
       ${sug ? `<div class="suggest">
         <div><strong>Próximas fechas libres: ${esc(fmtLong(sug.checkIn))} → ${esc(fmtLong(sug.checkOut))}</strong>
         <span>Las mismas ${sug.nights} ${sug.nights === 1 ? 'noche' : 'noches'}, ${sug.cabins > 1 ? `${sug.cabins} alojamientos disponibles` : 'disponible'}.</span></div>
@@ -88,6 +117,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   resultsBox.addEventListener('click', async (e) => {
+    const more = e.target.closest('[data-promo-nights]');
+    if (more) { // alargar la estadía hasta el mínimo de la promo (misma llegada)
+      const checkOut = addDays(S.checkIn, Number(more.dataset.promoNights));
+      Object.assign(S, { checkOut });
+      search.set({ checkIn: S.checkIn, checkOut });
+      runSearch();
+      return;
+    }
     if (e.target.closest('[data-suggest]') && S.suggestion) {
       const { checkIn, checkOut } = S.suggestion;
       Object.assign(S, { checkIn, checkOut });
