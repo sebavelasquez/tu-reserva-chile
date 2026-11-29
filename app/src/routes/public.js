@@ -62,6 +62,22 @@ router.get('/cabins/:slug', (req, res) => {
   res.json(publicCabin(c));
 });
 
+// Noches sin NINGÚN alojamiento libre (para tachar fechas en los buscadores generales).
+// Incluye reservas, bloqueos y fechas importadas de Airbnb/Booking.
+router.get('/occupied', async (req, res) => {
+  await ical.syncDueWithin(3000); // trae lo último de Airbnb/Booking (máx. 3 s de espera)
+  core.expirePending();
+  const from = isValidDate(req.query.from) ? req.query.from : todayChile();
+  let to = isValidDate(req.query.to) ? req.query.to : addDays(from, 120);
+  if (to > addDays(from, 400)) to = addDays(from, 400);
+  const cabins = core.listCabins();
+  if (!cabins.length) return res.json({ occupied: [] });
+  const sets = cabins.map((c) => new Set(core.occupiedNights(c.id, from, to)));
+  const [first, ...rest] = sets;
+  res.set('Cache-Control', 'no-store');
+  res.json({ occupied: [...first].filter((n) => rest.every((s) => s.has(n))).sort() });
+});
+
 router.get('/cabins/:slug/occupied', async (req, res) => {
   await ical.syncDueWithin(3000); // trae lo último de Airbnb/Booking (máx. 3 s de espera)
   const c = core.getCabinBySlug(String(req.params.slug));

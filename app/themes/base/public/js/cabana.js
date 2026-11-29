@@ -57,6 +57,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const search = bindSearch(form, {
     maxGuests: cabin.capacity,
+    autoOccupied: false, // usa la ocupación de ESTE alojamiento (más abajo)
     openGuestsAfterDates: false,
     onChange: (s) => { current = s; refreshQuote(); },
     onSubmit: () => {},

@@ -360,3 +360,23 @@ test('SEO: la portada trae ficha LodgingBusiness y la foto para compartir con UR
   const other = await req('hostaldemo.cl', 'GET', '/contacto');
   assert.doesNotMatch(other.text, /application\/ld\+json/);
 });
+
+test('buscador general: tacha sólo las noches sin ningún alojamiento libre', async () => {
+  const d = addDays(todayChile(), 40);
+  const demo = platform.getTenantBySlug('demo');
+  await runWithTenant(demo, async () => {
+    const id = db.prepare("SELECT id FROM cabins WHERE slug = 'pieza-1'").get().id;
+    db.prepare('INSERT INTO blocks (cabin_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)').run(id, d, addDays(d, 2), 'prueba');
+  });
+  const r = await req('hostaldemo.cl', 'GET', `/api/occupied?from=${addDays(d, -1)}&to=${addDays(d, 5)}`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.occupied, [d, addDays(d, 1)]); // único alojamiento: sus noches bloqueadas
+  // Conguillío tiene varias cabañas: bloquear una sola no tacha la fecha en el buscador general
+  const cong = platform.getTenantBySlug('conguillio');
+  await runWithTenant(cong, async () => {
+    const id = db.prepare('SELECT id FROM cabins WHERE active = 1 ORDER BY id LIMIT 1').get().id;
+    db.prepare('INSERT INTO blocks (cabin_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)').run(id, d, addDays(d, 2), 'prueba');
+  });
+  const c = await req('cabanasconguillio.com', 'GET', `/api/occupied?from=${addDays(d, -1)}&to=${addDays(d, 5)}`);
+  assert.deepEqual(c.json.occupied, []);
+});

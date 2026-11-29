@@ -398,7 +398,7 @@
           <button type="button" class="cal__nav" data-cal-nav="1" aria-label="Mes siguiente">${ICON.chevR}</button>
         </div>
         <div class="cal__months">${this.monthHtml(y, m)}${this.monthHtml(n.getFullYear(), n.getMonth())}</div>
-        <div class="cal__foot"><div class="cal__legend">${this.occupied.size ? '<span><s>12</s> No disponible</span>' : '<span>Check-in 15:00 · Check-out 12:00</span>'}</div><button type="button" class="cal__clear" data-cal-clear>Borrar fechas</button></div>
+        <div class="cal__foot"><div class="cal__legend">${this.occupied.size ? '<span><s>12</s> No disponible</span>' : '<span>Elige tu llegada y tu salida</span>'}</div><button type="button" class="cal__clear" data-cal-clear>Borrar fechas</button></div>
       </div>`;
       this.paint();
     }
@@ -562,7 +562,7 @@
       if (opts.onSubmit) { e.preventDefault(); closeAll(); opts.onSubmit({ ...state }); }
     });
     sync();
-    return {
+    const self = {
       state,
       setOccupied(list) { opts.occupied = list; if (cal) cal.setOccupied(list); },
       setMaxGuests(n) { maxGuests = n; state.guests = Math.min(state.guests, n); sync(); },
@@ -570,6 +570,21 @@
       openDates() { open('dates', dateBtns[0]); },
       close: closeAll,
     };
+    // Fechas sin disponibilidad (reservas, bloqueos, Airbnb/Booking) tachadas en el calendario.
+    // Se piden al primer contacto con el buscador, para no cargar la página de más.
+    // La ficha de un alojamiento pide las suyas (opts.autoOccupied = false).
+    if (opts.autoOccupied !== false) {
+      let asked = false;
+      const load = () => {
+        if (asked) return;
+        asked = true;
+        const from = todayStr();
+        api(`/api/occupied?from=${from}&to=${addDays(from, 400)}`).then((r) => self.setOccupied(r.occupied || [])).catch(() => { asked = false; });
+      };
+      ['pointerenter', 'focusin', 'touchstart'].forEach((ev) => form.addEventListener(ev, load, { passive: true }));
+      if (state.checkIn) load(); // ya trae fechas (desde la URL): mostrar la ocupación de inmediato
+    }
+    return self;
   }
 
   // ---------- Botón volver arriba ----------
