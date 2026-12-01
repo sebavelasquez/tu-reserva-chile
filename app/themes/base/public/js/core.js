@@ -205,8 +205,11 @@
     const sticky = $('.hscroll__sticky', section);
     const mq = matchMedia('(min-width: 861px)');
     let distance = 0;
+    // Sólo se fija si la tarjeta completa cabe en el alto de la pantalla (no en un celular de lado);
+    // si no, la fila se desliza con el dedo / trackpad como en móvil.
+    const fits = () => track.offsetHeight + (parseFloat(getComputedStyle(sticky).paddingTop) || 0) + 16 <= innerHeight;
     const measure = () => {
-      if (!mq.matches || reduceMotion) {
+      if (!mq.matches || reduceMotion || !fits()) {
         section.style.height = '';
         track.style.transform = '';
         sticky.style.overflowX = 'auto';
@@ -214,7 +217,8 @@
         return;
       }
       sticky.style.overflowX = '';
-      distance = Math.max(0, track.scrollWidth - innerWidth);
+      // clientWidth = ancho visible sin la barra de scroll (en Windows innerWidth la incluye y cortaba la última tarjeta)
+      distance = Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
       section.style.height = `${innerHeight + distance}px`;
     };
     measure();
@@ -430,8 +434,10 @@
     const h = pop.offsetHeight;
     const gap = 12;
     let top;
-    if (innerHeight - r.bottom - gap >= h) top = r.bottom + gap;
-    else if (r.top - gap - HEADER_SPACE >= h) top = r.top - gap - h;
+    // Debajo o encima del campo sólo si el campo está a la vista (antes podía abrirse "encima" de un
+    // buscador que estaba más abajo de la pantalla y quedar cortado, p. ej. en un celular de lado).
+    if (r.bottom >= 0 && innerHeight - r.bottom - gap >= h) top = r.bottom + gap;
+    else if (r.top <= innerHeight && r.top - gap - HEADER_SPACE >= h) top = r.top - gap - h;
     else {
       if (allowScroll) {
         // Desplaza lo justo para que el campo quede arriba y el calendario completo debajo.
