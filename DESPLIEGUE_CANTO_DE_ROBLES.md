@@ -78,18 +78,20 @@ El sitio en línea parte **limpio**, solo con los datos de `seed.js`. Lo que car
 - Conecta el dominio al Web App en hPanel y espera el SSL.
 - Cambia `BASE_URL` a `https://<dominio>` y vuelve a desplegar.
 
-## Opcional: correos
+## Correos
 
-En Hostinger no hay correo configurado, así que hoy los avisos de reserva no se envían por email. Para activarlos, crea un buzón del dominio (por ejemplo `reservas@tureservachile.cl`) y agrega estas variables:
+Los avisos de reserva salen por el SMTP de Hostinger con el buzón **`contacto@tureservachile.cl`**, que es el único operativo (`reservas@` no existe). Variables en el Web App (no están en `app/.env.hostinger-canto`):
 
 ```
 SMTP_HOST=smtp.hostinger.com
 SMTP_PORT=465
 SMTP_SECURE=true
-SMTP_USER=reservas@tureservachile.cl
+SMTP_USER=contacto@tureservachile.cl
 SMTP_PASS=<contraseña del buzón>
-MAIL_FROM="Canto de Robles <reservas@tureservachile.cl>"
+MAIL_FROM="Canto de Robles <contacto@tureservachile.cl>"
 ```
+
+`MAIL_FROM` debe usar el mismo buzón que `SMTP_USER`. Si falta, el código usa `contacto@tureservachile.cl` por defecto (`src/config.js`).
 
 ## Cómo se actualiza
 

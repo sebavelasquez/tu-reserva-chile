@@ -49,7 +49,7 @@ const config = {
     secure: env.SMTP_SECURE === 'true',
     user: env.SMTP_USER || '',
     pass: env.SMTP_PASS || '',
-    from: env.MAIL_FROM || 'Tu Reserva Chile <reservas@tureservachile.cl>',
+    from: env.MAIL_FROM || 'Tu Reserva Chile <contacto@tureservachile.cl>',
     // Si se define, TODOS los avisos al dueño van aquí (útil en desarrollo). Si no, al email de Ajustes de cada cliente.
     ownerOverride: env.OWNER_EMAIL || '',
   },
