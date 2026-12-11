@@ -10,9 +10,10 @@ app/data/
 .env.*
 !.env.example
 
-# Material de origen pesado (no se despliega)
-media_raw/
-media_raw_*/
+# Material de origen pesado por alojamiento (no se despliega).
+# Anclado con "/" a la raíz para no chocar con app/tenants/<alojamiento>.
+/conguillio/
+/canto-de-robles/
 *.avif
 
 # Sistema / editores
