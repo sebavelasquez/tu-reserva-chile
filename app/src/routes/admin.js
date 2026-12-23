@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const config = require('../config');
 const { currentTenant } = require('../tenancy');
 const { getContent, saveContent, FONT_NAMES } = require('../content');
+const { resolveMapQuery } = require('../map-link');
 const { editableSite } = require('../panel-fields');
 const crypto = require('node:crypto');
 const { z } = require('zod');
@@ -420,11 +421,18 @@ router.get('/content', (req, res) => {
   const editable = editableSite(t);
   res.json({ content: getContent(), fonts: FONT_NAMES, tenant: { name: t.name, slug: t.slug, custom: !!editable }, editable });
 });
-router.put('/content', (req, res) => {
-  const r = saveContent(req.body);
+router.put('/content', async (req, res) => {
+  const body = req.body || {};
+  // Un enlace de Google Maps se guarda como coordenadas o nombre del lugar (un enlace no sirve como búsqueda).
+  if (typeof body.location?.map_query === 'string') {
+    const m = await resolveMapQuery(body.location.map_query.slice(0, 2000));
+    if (m.error) return res.status(400).json({ error: `Mapa: ${m.error}` });
+    body.location.map_query = m.query;
+  }
+  const r = saveContent(body);
   if (r.error) return res.status(400).json({ error: r.error });
   audit(req.admin.email, 'content.update', null, req.ip);
-  res.json({ ok: true });
+  res.json({ ok: true, mapQuery: r.content.location.map_query });
 });
 
 // ---------- Fotos (biblioteca de medios del cliente) ----------

@@ -617,29 +617,50 @@
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', `Galería ${title}`);
     el.innerHTML = `<div class="lightbox__bar"><strong>${esc(title)}</strong><button type="button" data-lb="close" aria-label="Cerrar">✕</button></div>
-      <div class="lightbox__stage"><img alt=""></div>
+      <div class="lightbox__stage">${images.map((_, n) => `<div class="lightbox__slide"><img alt="${esc(`${title} — foto ${n + 1}`)}"></div>`).join('')}</div>
       <div class="lightbox__count"></div>
       <button type="button" class="lightbox__prev" data-lb="-1" aria-label="Anterior">‹</button>
       <button type="button" class="lightbox__next" data-lb="1" aria-label="Siguiente">›</button>`;
-    const img = $('img', el);
+    // Las fotos van en una fila que se desliza: con el dedo la mueve el navegador, con flechas o teclado se anima.
+    const stage = $('.lightbox__stage', el);
+    const slides = $$('img', stage);
     const count = $('.lightbox__count', el);
-    const show = () => { img.src = images[i]; img.alt = `${title} — foto ${i + 1}`; count.textContent = `${i + 1} / ${images.length}`; };
-    const close = () => { el.remove(); document.removeEventListener('keydown', key); document.body.style.overflow = ''; prev?.focus(); };
-    const move = (d) => { i = (i + d + images.length) % images.length; show(); };
+    const load = (n) => { if (slides[n] && !slides[n].getAttribute('src')) slides[n].src = images[n]; };
+    const show = () => { load(i); load(i + 1); load(i - 1); count.textContent = `${i + 1} / ${images.length}`; };
+    const place = (behavior) => stage.scrollTo({ left: i * stage.clientWidth, behavior });
+    let animating = false; let settle;
+    const onScroll = () => {
+      clearTimeout(settle);
+      settle = setTimeout(() => { animating = false; }, 150);
+      if (animating) return; // va camino a la foto elegida con la flecha
+      const n = Math.max(0, Math.min(images.length - 1, Math.round(stage.scrollLeft / (stage.clientWidth || 1))));
+      if (n !== i) { i = n; show(); }
+    };
+    const onResize = () => place('instant');
+    const close = () => { el.remove(); clearTimeout(settle); document.removeEventListener('keydown', key); removeEventListener('resize', onResize); document.body.style.overflow = ''; prev?.focus(); };
+    const move = (d) => {
+      const from = i;
+      i = (i + d + images.length) % images.length;
+      for (let n = Math.min(from, i); n <= Math.max(from, i); n += 1) load(n); // de la última a la primera pasa por todas
+      show();
+      animating = !reduceMotion;
+      place(reduceMotion ? 'instant' : 'smooth');
+    };
     const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') move(1); if (e.key === 'ArrowLeft') move(-1); };
     const prev = document.activeElement;
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-lb]');
       if (b) { b.dataset.lb === 'close' ? close() : move(Number(b.dataset.lb)); }
-      else if (e.target === el || e.target.classList.contains('lightbox__stage')) close();
+      else if (e.target === el || e.target.classList.contains('lightbox__slide')) close();
     });
-    let tx = null;
-    el.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
-    el.addEventListener('touchend', (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1); tx = null; });
+    stage.addEventListener('scroll', onScroll, { passive: true });
+    stage.addEventListener('touchstart', () => { animating = false; }, { passive: true });
+    addEventListener('resize', onResize); // al girar el celular, sigue en la misma foto
     document.addEventListener('keydown', key);
     document.body.appendChild(el);
     document.body.style.overflow = 'hidden';
     show();
+    place('instant');
     $('[data-lb="close"]', el).focus();
   }
 

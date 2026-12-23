@@ -81,6 +81,12 @@ Revisado en línea 2026-11-28 (Canto): ya tiene título y descripción por pági
 - [ ] Enlaces: web en la bio de Instagram, Tripadvisor, sitios de turismo de la zona. Contenido útil (cómo llegar al Salto El Claro, qué hacer con lluvia) atrae búsquedas.
 
 ## Historial
+- 2026-12-23 · **Cuatro detalles que encontró Sebastián en su celular (plataforma: llegan a todos los sitios).**
+  - **Mapa (Mi sitio):** pegar el enlace de Google Maps mostraba el mundo entero. Ahora, al guardar, `src/map-link.js` convierte enlaces (cortos `maps.app.goo.gl`, completos o el código de "Insertar un mapa") en `Nombre (lat,lng)`; el mapa rotula el pin y la ficha de Google recibe las coordenadas. El servidor solo consulta los acortadores de Google. Un enlace guardado antes de este cambio se arregla volviendo a guardar Mi sitio.
+  - **Tarjetas de cabañas:** la tocada quedaba 6 px más arriba porque en táctil el `:hover` queda pegado. **Regla para diseños nuevos:** todo `:hover` que mueva o agrande algo va dentro de `@media (hover: hover) and (pointer: fine)`.
+  - **Visor de fotos:** las fotos van en una fila con `scroll-snap`; se deslizan con el dedo, las flechas y el teclado, y al girar el celular sigue en la misma foto. Con "reducir movimiento" cambia sin animación.
+  - **Extras al reservar, en celular:** los botones − y + estaban en la columna de la foto (64 px) y se salían del borde; ahora van bajo el texto.
+  - Pruebas: `tests/map-link.test.js` (49 en total).
 - 2026-12-23 · **Cuenta de soporte protegida (plataforma).** Problema: un Dueño podía eliminar a Sebastián y, si además olvidaba su clave, nadie entraba. Decisión: cuenta **visible, no oculta** (hay datos personales y pagos; el dueño debe saberlo, y va en el contrato).
   - Variables `SUPPORT_EMAIL` y `SUPPORT_PASSWORD`; se aplican al arrancar (`ensureSupportAccount` en `src/auth.js`), al cliente por defecto (modo single). Es de tipo Soporte: sin pagos ni reembolsos, pero ve Usuarios y crea contraseñas nuevas para otros. Nadie la modifica desde el panel (403 en el servidor).
   - **Recuperar el acceso:** poner un `SUPPORT_PASSWORD` distinto en Hostinger y reiniciar. Un reinicio con el mismo valor no pisa la clave puesta en Ajustes. **Fin del servicio:** vaciar `SUPPORT_EMAIL` y reiniciar; el dueño ya puede eliminarla.

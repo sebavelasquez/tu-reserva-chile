@@ -812,7 +812,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ${t('quote.text', 'Frase', c.quote.text, 300, 2)}${t('quote.author', 'Autor', c.quote.author, 80)}${imageField('quote.image', 'Foto de fondo', c.quote.image)}
         </div></div>
         <div class="card" data-mixed><h2>Ubicación y redes</h2><div class="grid2">
-          ${t('location.title', 'Título', c.location.title, 120)}${t('location.map_query', 'Búsqueda para el mapa (ej: "Cabañas X, Pucón")', c.location.map_query, 160)}
+          ${t('location.title', 'Título', c.location.title, 120)}${t('location.map_query', 'Mapa: enlace de Google Maps, o nombre y comuna (ej: "Cabañas X, Pucón")', c.location.map_query, 2000)}
           ${t('location.text', 'Cómo llegar', c.location.text, 800, 3)}
           ${t('social.instagram', 'Instagram (https://www.instagram.com/…)', c.social.instagram, 200)}${t('social.facebook', 'Facebook (https://www.facebook.com/…)', c.social.facebook, 200)}
         </div><p class="muted">Teléfono, WhatsApp, email y dirección se editan en Ajustes.</p></div>
@@ -908,7 +908,7 @@ document.addEventListener('DOMContentLoaded', () => {
       };
       const btn = $('button[type="submit"]', form);
       btn.classList.add('is-loading');
-      try { await api('/content', { method: 'PUT', body }); toast('Sitio actualizado'); } catch (err) { toast(err.message, true); } finally { btn.classList.remove('is-loading'); }
+      try { const r = await api('/content', { method: 'PUT', body }); f['location.map_query'].value = r.mapQuery; toast('Sitio actualizado'); } catch (err) { toast(err.message, true); } finally { btn.classList.remove('is-loading'); }
     });
   }
 

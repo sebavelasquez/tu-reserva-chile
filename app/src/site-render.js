@@ -4,6 +4,7 @@
 //  - raw:   HTML generado AQUÍ con esc() en cada dato → se insertan con {{{x}}}
 //  - sections: secciones activables → <!--section:x--> … <!--/section:x-->
 const { fontsHref } = require('./content');
+const { mapLinks } = require('./map-link');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const paragraphs = (t) => String(t || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -69,8 +70,8 @@ function siteVars(tenant, settings, c) {
     phone: settings.phone, email: settings.email, address: settings.address,
     waUrl: waUrl || '/contacto', // sin WhatsApp configurado, los botones llevan a Contacto
     checkIn: settings.check_in_time, checkOut: settings.check_out_time, bookingNote: settings.booking_note,
-    mapUrl: c.location.map_query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.location.map_query)}` : '',
-    mapEmbed: c.location.map_query ? `https://www.google.com/maps?q=${encodeURIComponent(c.location.map_query)}&z=12&output=embed` : '',
+    mapUrl: mapLinks(c.location.map_query).url,
+    mapEmbed: mapLinks(c.location.map_query).embed,
     year: String(new Date().getFullYear()),
     reviewsTitle: r.title, reviewsText: r.text, reviewsSource: r.source, reviewsBadge: r.badge,
     reviewsRating: r.rating ? decimal(r.rating, 2) : '', reviewsTotal: r.count ? String(r.count) : '',
@@ -141,7 +142,7 @@ function lodgingJsonLd({ siteUrl, name, settings, content: c, cabins }) {
   const images = [...new Set([c.hero.image, ...cabins.flatMap((x) => x.images.slice(0, 4))].filter(Boolean))].slice(0, 8).map(abs);
   const prices = cabins.flatMap((x) => [x.base_price, x.weekend_price]).filter((n) => n > 0);
   const clp = (n) => '$' + n.toLocaleString('es-CL');
-  const geo = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(c.location.map_query || '');
+  const { geo } = mapLinks(c.location.map_query);
   const amenities = [...new Set(cabins.flatMap((x) => x.amenities))].slice(0, 20)
     .map((a) => a.replace(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u, '').trim()).filter(Boolean);
   const data = {
@@ -154,7 +155,7 @@ function lodgingJsonLd({ siteUrl, name, settings, content: c, cabins }) {
     telephone: settings.phone || (settings.whatsapp ? '+' + settings.whatsapp : undefined),
     email: settings.email || undefined,
     address: settings.address ? { '@type': 'PostalAddress', streetAddress: settings.address, addressCountry: 'CL' } : undefined,
-    geo: geo ? { '@type': 'GeoCoordinates', latitude: Number(geo[1]), longitude: Number(geo[2]) } : undefined,
+    geo: geo ? { '@type': 'GeoCoordinates', latitude: geo.lat, longitude: geo.lng } : undefined,
     priceRange: prices.length ? (Math.min(...prices) === Math.max(...prices) ? `${clp(prices[0])} por noche` : `${clp(Math.min(...prices))} – ${clp(Math.max(...prices))} por noche`) : undefined,
     currenciesAccepted: 'CLP',
     checkinTime: settings.check_in_time || undefined,
