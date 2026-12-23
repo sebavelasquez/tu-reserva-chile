@@ -25,6 +25,7 @@ if (config.mail.host && (!config.mail.user || config.mail.pass)) {
     host: config.mail.host,
     port: config.mail.port,
     secure: config.mail.secure,
+    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 20000, // responder pronto en vez de esperar minutos
     auth: config.mail.user ? { user: config.mail.user, pass: config.mail.pass } : undefined,
   });
 }
@@ -93,6 +94,13 @@ function htmlToText(html) {
     .replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** Motivo del fallo en palabras, con la variable que hay que revisar en el servidor. */
+function sendError(e) {
+  if (e.code === 'EAUTH') return 'El servidor de correo no aceptó el usuario o la contraseña. Revisa SMTP_USER y SMTP_PASS en el servidor.';
+  if (['ETIMEDOUT', 'ESOCKET', 'ECONNECTION', 'EDNS', 'ETLS'].includes(e.code)) return 'No se pudo conectar con el servidor de correo. Revisa SMTP_HOST y SMTP_PORT en el servidor.';
+  return 'El servidor de correo rechazó el envío. Revisa que MAIL_FROM use el mismo buzón que SMTP_USER.';
+}
+
 /** Envía un correo. Devuelve { ok, error }. Nunca lanza excepción. replyTo: a quién va la respuesta (por defecto, el email del alojamiento). */
 async function send(to, subject, html, settings, { replyTo: replyToOverride } = {}) {
   if (!to || !EMAIL_RE.test(to)) return { ok: false, error: 'Destinatario inválido' };
@@ -107,8 +115,8 @@ async function send(to, subject, html, settings, { replyTo: replyToOverride } = 
     await transporter.sendMail({ from: fromHeader(), replyTo, to, subject, html, text: htmlToText(html), ...(logo ? { attachments: [logo] } : {}) });
     return { ok: true };
   } catch (e) {
-    console.error('[mail] error enviando correo:', e.message);
-    return { ok: false, error: 'El servidor de correo rechazó el envío.' };
+    console.error('[mail] error enviando correo:', e.code || '', e.message);
+    return { ok: false, error: sendError(e) };
   }
 }
 
@@ -174,13 +182,23 @@ async function sendContactNotice(m, settings) {
     { ...settings, email: EMAIL_RE.test(m.email) ? m.email : settings.email }); // responder = al visitante
 }
 
-/** Correo de prueba al email del cliente (botón del panel). */
-async function sendTest(settings) {
+const NO_OWNER = 'Primero ingresa y guarda el email del alojamiento en Ajustes.';
+
+/** A quién le llegaría el correo de prueba (y los avisos): { to, redirected }. redirected = desviado con OWNER_EMAIL. */
+function testRecipient(settings) {
   const to = ownerOf(settings);
-  if (!to) return { ok: false, error: 'Primero ingresa el email del alojamiento en Ajustes.' };
+  return to ? { to, redirected: !!config.mail.ownerOverride && to !== settings.email } : { error: NO_OWNER };
+}
+
+/** Correo de prueba al email del cliente (botón del panel). */
+async function sendTest(settings, confirmed) {
+  const to = ownerOf(settings);
+  if (!to) return { ok: false, error: NO_OWNER };
+  // Sólo se envía a la dirección que la persona vio y confirmó en el panel.
+  if (confirmed !== to) return { ok: false, error: 'La dirección cambió o no se confirmó. Cierra esta ventana e inténtalo de nuevo.' };
   const r = await send(to, `Correo de prueba · ${siteName()}`,
     layout('¡Los correos funcionan!', '<p>Así verán tus huéspedes las confirmaciones de reserva. Si responden, la respuesta llegará a tu email.</p>', settings), settings);
   return { ...r, to };
 }
 
-module.exports = { guideBlock, sendBookingConfirmation, sendTransferInstructions, sendContactNotice, sendTest };
+module.exports = { guideBlock, sendBookingConfirmation, sendTransferInstructions, sendContactNotice, testRecipient, sendTest };

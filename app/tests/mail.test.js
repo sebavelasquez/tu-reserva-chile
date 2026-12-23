@@ -7,9 +7,10 @@ const os = require('node:os');
 const fs = require('node:fs');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trc-mail-'));
-Object.assign(process.env, { DATA_DIR: tmp, ADMIN_EMAIL: '', SUPPORT_EMAIL: '', OWNER_EMAIL: '', TENANT_MODE: 'multi', SMTP_HOST: 'smtp.test', SMTP_USER: 'u', SMTP_PASS: 'p' });
+Object.assign(process.env, { DATA_DIR: tmp, ADMIN_EMAIL: '', SUPPORT_EMAIL: '', OWNER_EMAIL: '', TENANT_MODE: 'multi', SMTP_HOST: 'smtp.test', SMTP_PORT: '465', SMTP_SECURE: 'false', SMTP_USER: 'u', SMTP_PASS: 'p' });
 const sent = [];
-require('nodemailer').createTransport = () => ({ sendMail: async (m) => { sent.push(m); } });
+let options; let failWith = null;
+require('nodemailer').createTransport = (o) => { options = o; return { sendMail: async (m) => { if (failWith) throw Object.assign(new Error('x'), { code: failWith }); sent.push(m); } }; };
 
 const platform = require('../src/platform');
 const { runWithTenant } = require('../src/tenancy');
@@ -49,13 +50,40 @@ test('correos: fechas legibles, medio de pago, detalle, botón de WhatsApp y log
   });
 });
 
+test('correos: el puerto 465 siempre va cifrado y los fallos dicen qué revisar', async () => {
+  assert.equal(options.secure, true);
+  assert.ok(options.greetingTimeout <= 10000);
+  await runWithTenant(platform.getTenantBySlug('conguillio'), async () => {
+    for (const [code, re] of [['EAUTH', /SMTP_PASS/], ['ETIMEDOUT', /SMTP_PORT/], ['EENVELOPE', /MAIL_FROM/]]) {
+      failWith = code;
+      const r = await mail.sendTest(core.getSettings(), core.getSettings().email);
+      assert.equal(r.ok, false);
+      assert.match(r.error, re);
+    }
+    failWith = null;
+  });
+});
+
+test('correo de prueba: sólo sale hacia la dirección confirmada en el panel', async () => {
+  await runWithTenant(platform.getTenantBySlug('conguillio'), async () => {
+    const s = core.getSettings();
+    sent.length = 0;
+    assert.deepEqual(mail.testRecipient(s), { to: s.email, redirected: false });
+    assert.ok(mail.testRecipient({ ...s, email: '' }).error);
+    for (const other of [undefined, '', 'otra@example.com']) assert.equal((await mail.sendTest(s, other)).ok, false);
+    assert.equal(sent.length, 0);
+    assert.equal((await mail.sendTest(s, s.email)).ok, true);
+    assert.equal(sent[0].to, s.email);
+  });
+});
+
 test('correos: sin logo utilizable queda sólo el nombre; nunca se adjunta algo de fuera', async () => {
   await runWithTenant(platform.getTenantBySlug('conguillio'), async () => {
     const c = getContent();
     for (const logo of ['', '/media/mercado-pago.svg', '/media/../../seed.js', '/media/../../../../x.png', 'https://otro.test/logo.png']) {
       sent.length = 0;
       db.prepare("INSERT INTO content (key, value) VALUES ('site', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify({ ...c, brand: { ...c.brand, logo } }));
-      await mail.sendTest(core.getSettings());
+      await mail.sendTest(core.getSettings(), core.getSettings().email);
       assert.equal(sent.length, 1);
       assert.equal(sent[0].attachments, undefined, logo);
       assert.doesNotMatch(sent[0].html, /cid:logo/);

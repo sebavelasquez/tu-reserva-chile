@@ -1140,6 +1140,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="field full"><label>Nota para quien reserva ${info('Aparece al momento de reservar. Úsala para avisos como mascotas, niños, horarios o cómo llegar.')}</label><textarea name="booking_note" rows="3">${esc(s.booking_note)}</textarea></div>
       </div><div class="ph__actions"><button class="btn btn--primary" type="submit">Guardar ajustes</button>
         <button class="btn btn--outline" type="button" data-test-mail>Enviar correo de prueba</button></div>
+        <p data-test-mail-msg role="status" hidden></p>
         ${role === 'owner' ? '<p class="muted">Los métodos de pago se configuran en la pestaña <a href="#payments">Pagos</a>.</p>' : ''}</form>
       <form class="card" data-pass><h2>Cambiar contraseña</h2><div class="grid3">
         <div class="field"><label>Contraseña actual</label><input type="password" name="current" autocomplete="current-password"></div>
@@ -1157,9 +1158,31 @@ document.addEventListener('DOMContentLoaded', () => {
       const body = Object.fromEntries(new FormData(e.target));
       try { await api('/settings', { method: 'PUT', body }); toast('Ajustes guardados'); } catch (err) { toast(err.message, true); }
     });
-    $('[data-test-mail]').addEventListener('click', async (e) => {
-      e.target.classList.add('is-loading');
-      try { const r = await api('/test-email', { method: 'POST', body: {} }); toast(`Correo de prueba enviado a ${r.to}`); } catch (err) { toast(err.message, true); } finally { e.target.classList.remove('is-loading'); }
+    $('[data-test-mail]').addEventListener('click', async () => {
+      const done = $('[data-test-mail-msg]');
+      done.hidden = true;
+      let dest;
+      try { dest = await api('/test-email'); } catch (err) { return toast(err.message, true); }
+      let sending = false;
+      openModal('¿Enviar un correo de prueba?', `<p>¿Seguro que quieres enviarlo a <strong>${esc(dest.to)}</strong>?</p>
+        ${dest.redirected ? '<p class="muted">Los avisos están desviados a esta dirección desde el servidor. Al email guardado en Ajustes no le llegará nada.</p>' : ''}
+        <div data-test-mail-state role="status"></div>`, [
+        { label: 'Volver' },
+        { label: 'Confirmar', cls: 'btn--primary', onClick: async () => {
+          if (sending) return true;
+          sending = true;
+          const state = $('[data-test-mail-state]');
+          state.innerHTML = '<p class="muted">Enviando… puede tardar unos segundos.</p>';
+          try {
+            const r = await api('/test-email', { method: 'POST', body: { to: dest.to } });
+            done.textContent = `Correo de prueba enviado a ${r.to}. Si no aparece, revisa spam.`; // queda a la vista bajo el botón
+            done.hidden = false;
+          } catch (err) { // la ventana sigue abierta con el motivo
+            state.innerHTML = `<div class="alert alert--error">No se envió. ${esc(err.message)}</div>`;
+            return true;
+          } finally { sending = false; }
+        } },
+      ]);
     });
     $('[data-pass]').addEventListener('submit', async (e) => {
       e.preventDefault();

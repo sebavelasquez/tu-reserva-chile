@@ -642,9 +642,14 @@ router.post('/payments/test-mp', testLimiter, async (req, res) => {
   }
 });
 
+// El panel muestra primero a quién le llegará; el envío exige esa misma dirección.
+router.get('/test-email', (req, res) => {
+  const r = mail.testRecipient(core.getSettings());
+  res.status(r.error ? 400 : 200).json(r);
+});
 router.post('/test-email', testLimiter, async (req, res) => {
   const s = core.getSettings();
-  const r = await mail.sendTest(s);
+  const r = await mail.sendTest(s, req.body && req.body.to);
   if (!r.ok) return res.status(400).json({ error: r.error });
   audit(req.admin.email, 'mail.test', { to: r.to }, req.ip);
   res.json({ ok: true, to: r.to });

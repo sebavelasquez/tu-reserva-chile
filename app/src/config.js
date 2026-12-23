@@ -44,10 +44,11 @@ const config = {
   allowTestPayments: env.ALLOW_TEST_PAYMENTS === 'true',
 
   mail: {
-    host: env.SMTP_HOST || '',
+    host: (env.SMTP_HOST || '').trim(),
     port: Number(env.SMTP_PORT || 587),
-    secure: env.SMTP_SECURE === 'true',
-    user: env.SMTP_USER || '',
+    // 465 siempre es cifrado directo y 587 siempre STARTTLS: con el valor equivocado la conexión queda esperando sin error.
+    secure: Number(env.SMTP_PORT) === 465 || (env.SMTP_SECURE === 'true' && Number(env.SMTP_PORT || 587) !== 587),
+    user: (env.SMTP_USER || '').trim(),
     pass: env.SMTP_PASS || '',
     from: env.MAIL_FROM || 'Tu Reserva Chile <contacto@tureservachile.cl>',
     // Si se define, TODOS los avisos al dueño van aquí (útil en desarrollo). Si no, al email de Ajustes de cada cliente.
