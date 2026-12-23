@@ -5,6 +5,7 @@ const nodemailer = require('nodemailer');
 const config = require('./config');
 const { currentTenant, hasTenant } = require('./tenancy');
 const { getContent } = require('./content');
+const { guestGuide } = require('./guest-guide');
 
 const siteName = () => (hasTenant() ? currentTenant().name : config.platformName);
 const ownerOf = (settings) => config.mail.ownerOverride || (settings && settings.email) || '';
@@ -97,10 +98,20 @@ function bookingTable(b, cabinName, extras, settings, totalLabel = 'Total pagado
   </table>`;
 }
 
-async function sendBookingConfirmation(b, cabinName, extras, settings) {
+/** Avisos importantes y enlace a la guía del huésped (sólo clientes que la tienen). */
+function guideBlock(siteUrl) {
+  const g = hasTenant() ? guestGuide() : null;
+  if (!g || !siteUrl) return '';
+  return `${g.tips.length ? `<h3 style="margin:22px 0 8px;font-size:17px;color:${brand().dark}">Antes de tu llegada</h3>
+      <ul style="margin:0 0 16px;padding-left:20px">${g.tips.map((t) => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}</ul>` : ''}
+      <p style="margin:16px 0"><a href="${esc(siteUrl + g.path)}" style="display:inline-block;background:${brand().dark};color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Ver la guía de tu estadía</a></p>
+      <p style="color:#777;font-size:13px">Si el botón no abre, copia esta dirección: ${esc(siteUrl + g.path)}</p>`;
+}
+
+async function sendBookingConfirmation(b, cabinName, extras, settings, siteUrl = '') {
   const table = bookingTable(b, cabinName, extras, settings);
   await send(b.guest_email, `Reserva confirmada ${b.code} · ${siteName()}`,
-    layout('¡Reserva confirmada!', `<p>Hola ${esc(b.guest_name)}, gracias por reservar en ${esc(siteName())}. Te esperamos.</p>${table}
+    layout('¡Reserva confirmada!', `<p>Hola ${esc(b.guest_name)}, gracias por reservar en ${esc(siteName())}. Te esperamos.</p>${table}${guideBlock(siteUrl)}
       <p style="margin-top:16px">¿Dudas? Responde este correo${settings.phone ? ` o escríbenos por WhatsApp al ${esc(settings.phone)}` : ''}.</p>`, settings), settings);
   // Aviso al dueño: "Responder" le escribe directo al huésped
   await send(ownerOf(settings), `Nueva reserva ${b.code} · ${cabinName}`,
@@ -141,4 +152,4 @@ async function sendTest(settings) {
   return { ...r, to };
 }
 
-module.exports = { sendBookingConfirmation, sendTransferInstructions, sendContactNotice, sendTest };
+module.exports = { guideBlock, sendBookingConfirmation, sendTransferInstructions, sendContactNotice, sendTest };

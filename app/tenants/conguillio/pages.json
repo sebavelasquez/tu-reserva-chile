@@ -4,5 +4,14 @@
   "/sobre-nosotros": { "title": "Sobre mí · Joel", "description": "Soy Joel, profesor y anfitrión de Cabañas Conguillío, en el corazón de la Reserva de la Biósfera Araucarias." },
   "/cabanas": { "title": "Cabañas y Domos", "description": "Conoce nuestras 5 cabañas y 3 domos glamping rodeados de bosque nativo, con tinaja privada opcional." },
   "/que-hacer": { "title": "Qué hacer en Conguillío y Melipeuco", "description": "Parque Nacional Conguillío, Salto Truful-Truful, volcán Llaima, China Muerta, Sollipulli y más, a minutos de las cabañas." },
-  "/contacto": { "title": "Contacto", "description": "Escríbenos por WhatsApp, email o el formulario. Ruta Melipeuco – Conguillío Km 4." }
+  "/contacto": { "title": "Contacto", "description": "Escríbenos por WhatsApp, email o el formulario. Ruta Melipeuco – Conguillío Km 4." },
+  "/guia-del-huesped": {
+    "title": "Guía de tu estadía", "description": "Horarios, qué traer, uso de la tinaja y normas de Cabañas Conguillío.", "view": "guia.html", "nav": "guia",
+    "guide": [
+      "Avísanos una hora antes de llegar para coordinar el check-in, y pídenos la ubicación si no la tienes.",
+      "Trae tus toallas y todo lo que necesites para cocinar: aceite, sal, azúcar, condimentos y carbón para la parrilla.",
+      "Si vas a usar la tinaja, confírmalo con un día de anticipación.",
+      "Apaga el aire acondicionado cada vez que salgas de la cabaña o domo."
+    ]
+  }
 }

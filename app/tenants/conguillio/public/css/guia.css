@@ -1,0 +1,19 @@
+/* Guía del huésped (sólo Conguillío). Se lee sobre todo en el celular. */
+.cta-band[data-nav="guia"] { display: none; } /* ya reservó: no invitar a reservar de nuevo */
+.guide { padding-top: clamp(32px, 6vw, 72px); }
+.guide h2 { font-size: 22px; font-weight: 700; }
+.guide-pack { background: var(--sky-100); border-radius: var(--r-card); padding: clamp(20px, 3vw, 32px); }
+.guide-pack ul { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.guide-pack li { background: #fff; border-radius: var(--r-pill); padding: 8px 16px; font-weight: 600; color: var(--navy); }
+.guide-alert { margin: 16px 0 0; padding: 18px clamp(20px, 3vw, 32px); border-radius: var(--r-card); background: #fff3e6; color: #7a3300; font-size: 17px; }
+.guide-alert strong { display: block; color: #7a3300; }
+.guide-grid { columns: 2; column-gap: 20px; margin-top: 20px; }
+.guide-card { break-inside: avoid; border: 1px solid var(--line); border-radius: var(--r-card); padding: clamp(20px, 3vw, 28px); margin-bottom: 20px; background: #fff; }
+.guide-card ul { margin: 14px 0 0; padding-left: 20px; }
+.guide-card li { font-size: 17px; line-height: 1.55; margin-bottom: 10px; }
+.guide-card li:last-child { margin-bottom: 0; }
+.guide-card li::marker { color: var(--blue); }
+.guide-help { text-align: center; margin-top: 28px; }
+.guide-help p { font-size: 18px; margin-bottom: 14px; }
+.guide-thanks { text-align: center; color: var(--graphite); margin: 28px 0 0; }
+@media (max-width: 760px) { .guide-grid { columns: 1; } }

@@ -17,6 +17,7 @@ const mercadopago = require('../mercadopago');
 const { sendConfirmation } = require('./payments');
 const mail = require('../mail');
 const ical = require('../ical');
+const { guestGuide } = require('../guest-guide');
 const { getSecret, setSecret, mask } = require('../secrets');
 const { webpayConfig, mpConfig, allowTest, testModeActive } = require('../payment-config');
 const { isValidDate, addDays, diffDays, todayChile } = require('../dates');
@@ -188,6 +189,8 @@ router.get('/bookings/:id', (req, res) => {
   if (!b) return res.status(404).json({ error: 'No encontrada' });
   b.extras = db.prepare('SELECT name, qty, unit_price, total FROM booking_extras WHERE booking_id = ?').all(b.id);
   delete b.public_token;
+  const guide = ['paid', 'manual'].includes(b.status) ? guestGuide() : null;
+  if (guide) Object.assign(b, { guideUrl: req.siteUrl + guide.path, siteName: req.tenant.name });
   res.json(b);
 });
 
@@ -245,7 +248,7 @@ router.post('/bookings/:id/confirm-payment', (req, res) => {
   });
   if (!ok) return res.status(409).json({ error: 'Las fechas ya fueron tomadas por otra reserva. Contacta al huésped.' });
   audit(req.admin.email, 'booking.transfer.confirmed', { code: b.code, total: b.total }, req.ip);
-  sendConfirmation(b.id);
+  sendConfirmation(b.id, req.siteUrl);
   res.json({ ok: true });
 });
 

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+{{> head}}
+<link rel="stylesheet" href="/css/guia.css">
+</head>
+<body>
+{{> header}}
+<main id="main">
+  <section class="hero hero--page" data-hero>
+    <div class="hero__media" data-hero-media>
+      <img src="/media/2c6bd9_bfbc9f439699443f88a0f9a95669f91a.webp" alt="" fetchpriority="high">
+      <div class="hero__shade"></div>
+    </div>
+    <div class="hero__content" data-hero-content>
+      <p class="eyebrow eyebrow--light hero-anim">Guía del huésped</p>
+      <h1 class="hero__title hero-anim">Todo para<br>tu <em>estadía</em></h1>
+      <p class="hero__lead hero-anim">Léela antes de viajar y tenla a mano mientras estés aquí.</p>
+    </div>
+  </section>
+
+  <section class="section guide">
+    <div class="container">
+      <div class="guide-pack">
+        <h2>Qué traer</h2>
+        <ul>
+          <li>Toallas</li>
+          <li>Aceite, sal, azúcar y condimentos</li>
+          <li>Todo lo que vayas a cocinar</li>
+          <li>Carbón, si usarás la parrilla</li>
+          <li>La camita de tu mascota</li>
+        </ul>
+      </div>
+      <p class="guide-alert"><strong>Apaga siempre el aire acondicionado al salir.</strong> Es obligatorio, aunque sea una salida corta. Úsalo solo mientras estés dentro.</p>
+      <div class="guide-grid">
+        <section class="guide-card" aria-labelledby="g-horarios">
+          <h2 id="g-horarios">Llegada y salida</h2>
+          <ul>
+            <li><strong>Check-in:</strong> desde las {{checkIn}}. Avísanos una hora antes de llegar para coordinar.</li>
+            <li><strong>Check-out:</strong> hasta las {{checkOut}}. Entrega la cabaña o domo sin ocupantes y en condiciones básicas de orden.</li>
+            <li><strong>Ubicación:</strong> pídenosla por WhatsApp antes de viajar.</li>
+            <li><strong>Consultas:</strong> llámanos o escríbenos por WhatsApp al <a href="{{waUrl}}" target="_blank" rel="noopener">{{phone}}</a>.</li>
+          </ul>
+        </section>
+        <section class="guide-card" aria-labelledby="g-tinaja">
+          <h2 id="g-tinaja">Tinaja, leña y parrilla</h2>
+          <ul>
+            <li><strong>Tinaja caliente:</strong> confirma su uso con un día de anticipación.</li>
+            <li><strong>Horario:</strong> se entrega a las 19:30. Desde ahí, si es con caldera a leña, tú mantienes el fuego.</li>
+            <li><strong>Leña:</strong> incluimos una carga inicial para la estufa de combustión lenta. La carga adicional tiene costo extra.</li>
+            <li><strong>Parrilla:</strong> se usa solo con carbón, que debes traer.</li>
+          </ul>
+        </section>
+        <section class="guide-card" aria-labelledby="g-cocina">
+          <h2 id="g-cocina">Cocina y aseo</h2>
+          <ul>
+            <li>Lava y guarda la vajilla y los utensilios después de cada uso.</li>
+            <li>No viertas aceite ni restos de comida por el desagüe, ni botes papeles en la taza del baño.</li>
+            <li>No saques los utensilios de cocina ni la ropa de cama a otros lugares.</li>
+            <li>Usa el agua y la energía con cuidado: no dejes luces encendidas ni llaves abiertas.</li>
+          </ul>
+        </section>
+        <section class="guide-card" aria-labelledby="g-convivencia">
+          <h2 id="g-convivencia">Convivencia</h2>
+          <ul>
+            <li><strong>Silencio desde las 23:00.</strong> No se permiten fiestas, música fuerte ni ruidos que molesten a los demás huéspedes.</li>
+            <li><strong>No se fuma</strong> dentro de las cabañas ni los domos.</li>
+            <li><strong>Visitas:</strong> no pueden ingresar personas que no estén en la reserva.</li>
+            <li><strong>Bosque:</strong> está estrictamente prohibido sacar ramas o leña.</li>
+          </ul>
+        </section>
+        <section class="guide-card" aria-labelledby="g-mascotas">
+          <h2 id="g-mascotas">Mascotas</h2>
+          <ul>
+            <li>Son bienvenidas. Trae su camita y todo lo necesario para su cuidado.</li>
+            <li>Eres responsable de su comportamiento y de cualquier daño.</li>
+            <li>Nunca la dejes sola ni encerrada en la cabaña o domo.</li>
+          </ul>
+        </section>
+        <section class="guide-card" aria-labelledby="g-danos">
+          <h2 id="g-danos">Daños</h2>
+          <ul>
+            <li>Si algo se rompe, avísanos.</li>
+            <li>Los daños se cobran en la cuenta final. Por ejemplo, una copa cuesta $1.500.</li>
+          </ul>
+        </section>
+      </div>
+      <div class="guide-help">
+        <p>¿Tienes dudas o ya vienes en camino?</p>
+        <a class="btn btn--primary btn--lg" href="{{waUrl}}" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
+      </div>
+      <p class="guide-thanks">Gracias por cuidar nuestro entorno. ¡Disfruta tu estadía en Melipeuco!</p>
+    </div>
+  </section>
+</main>
+{{> footer}}
+</body>
+</html>

@@ -18,11 +18,11 @@ function finalize(bookingId, fields) {
   db.prepare(`UPDATE bookings SET ${cols}, updated_at = datetime('now') WHERE id = ?`).run(...Object.values(fields), bookingId);
 }
 
-function sendConfirmation(bookingId) {
+function sendConfirmation(bookingId, siteUrl) {
   const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(bookingId);
   const cabin = core.getCabinById(b.cabin_id);
   const extras = db.prepare('SELECT name, qty, total FROM booking_extras WHERE booking_id = ?').all(b.id);
-  mail.sendBookingConfirmation(b, cabin.name, extras, core.getSettings());
+  mail.sendBookingConfirmation(b, cabin.name, extras, core.getSettings(), siteUrl);
 }
 
 /**
@@ -30,7 +30,7 @@ function sendConfirmation(bookingId) {
  * Si mientras tanto otra reserva tomó las fechas, reembolsa automáticamente.
  * Devuelve 'paid' | 'refunded' | 'needs_refund'.
  */
-async function confirmPaid(b, fields, refundFn, ip) {
+async function confirmPaid(b, fields, refundFn, ip, siteUrl) {
   const ok = tx(() => {
     const fresh = db.prepare('SELECT status FROM bookings WHERE id = ?').get(b.id);
     if (fresh.status === 'paid') return true; // idempotente
@@ -41,7 +41,7 @@ async function confirmPaid(b, fields, refundFn, ip) {
   if (ok) {
     if (b.status !== 'paid') {
       audit('payment', 'payment.approved', { code: b.code, amount: b.total, method: b.payment_method }, ip);
-      sendConfirmation(b.id);
+      sendConfirmation(b.id, siteUrl);
     }
     return 'paid';
   }
@@ -102,7 +102,7 @@ async function webpayReturn(req, res) {
       webpay_status: resp.status, webpay_auth_code: String(resp.authorization_code || ''),
       webpay_card: String(resp.card_detail?.card_number || '').slice(-4), webpay_payment_type: String(resp.payment_type_code || ''),
       webpay_installments: Number(resp.installments_number || 0), webpay_raw: raw,
-    }, () => webpay.refund(tokenWs, b.total), req.ip);
+    }, () => webpay.refund(tokenWs, b.total), req.ip, req.siteUrl);
     return res.redirect(303, resultUrl(b, result === 'paid' ? '' : '&conflict=1'));
   } finally {
     inFlight.delete(tokenWs);
@@ -113,7 +113,7 @@ router.post('/webpay/return', express.urlencoded({ extended: false, limit: '10kb
 
 // =================== MERCADO PAGO ===================
 /** Verifica un pago consultándolo a la API de Mercado Pago y confirma la reserva. */
-async function processMpPayment(paymentId, ip) {
+async function processMpPayment(paymentId, ip, siteUrl) {
   if (!/^\d{5,25}$/.test(String(paymentId))) return null;
   const pay = await mercadopago.getPayment(paymentId);
   const code = String(pay.external_reference || '');
@@ -127,7 +127,7 @@ async function processMpPayment(paymentId, ip) {
       mp_payment_id: String(pay.id), webpay_status: 'MP_APPROVED', webpay_auth_code: String(pay.authorization_code || pay.id),
       webpay_card: String(pay.card?.last_four_digits || ''), webpay_payment_type: String(pay.payment_type_id || ''),
       webpay_installments: Number(pay.installments || 0), webpay_raw: raw,
-    }, () => mercadopago.refund(pay.id, b.total), ip);
+    }, () => mercadopago.refund(pay.id, b.total), ip, siteUrl);
     return { b, result };
   }
   if (['rejected', 'cancelled'].includes(pay.status) && b.status === 'pending') {
@@ -142,7 +142,7 @@ router.get('/mp/return', async (req, res) => {
   const paymentId = String(req.query.payment_id || req.query.collection_id || '');
   try {
     if (paymentId && paymentId !== 'null') {
-      const r = await processMpPayment(paymentId, req.ip);
+      const r = await processMpPayment(paymentId, req.ip, req.siteUrl);
       if (r) return res.redirect(303, resultUrl(r.b, ['refunded', 'needs_refund'].includes(r.result) ? '&conflict=1' : ''));
     }
   } catch (e) {
@@ -161,7 +161,7 @@ router.post('/mp/webhook', express.json({ limit: '20kb' }), async (req, res) => 
   const type = req.body?.type || req.query.type || req.query.topic;
   const id = req.body?.data?.id || req.query['data.id'] || req.query.id;
   if (type !== 'payment' || !id) return;
-  try { await processMpPayment(id, req.ip); } catch (e) { console.error('[mp] webhook:', e.message); }
+  try { await processMpPayment(id, req.ip, req.siteUrl); } catch (e) { console.error('[mp] webhook:', e.message); }
 });
 
 module.exports = router;

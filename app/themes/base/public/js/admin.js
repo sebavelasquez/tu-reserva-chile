@@ -182,6 +182,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function bindRows() { $$('[data-row]', panel).forEach((r) => r.addEventListener('click', () => bookingModal(Number(r.dataset.row)))); }
 
   // ---------- Detalle reserva ----------
+  /** Número para wa.me: un celular chileno escrito sin +56 (9 dígitos) también funciona. */
+  const waPhone = (t) => { const n = String(t).replace(/\D/g, ''); return /^9\d{8}$/.test(n) ? '56' + n : n; };
+  const guideText = (b) => `Hola ${b.guest_name.split(' ')[0]}, ¡gracias por reservar en ${b.siteName}! Tu reserva ${b.code} en ${b.cabin} es del ${dshort(b.check_in)} al ${dshort(b.check_out)}.\n\nAquí está la guía de tu estadía, con horarios, qué traer y las normas del lugar:\n${b.guideUrl}`;
+
   async function bookingModal(id) {
     const b = await api('/bookings/' + id);
     const rows = [
@@ -194,7 +198,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Creada', b.created_at],
     ];
     const html = `<dl class="dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === null ? st(b.status) : esc(v)}</dd>`).join('')}</dl>
-      ${b.guest_phone ? `<p><a class="btn btn--outline btn--sm" href="https://wa.me/${esc(b.guest_phone.replace(/\D/g, ''))}" target="_blank" rel="noopener">WhatsApp al huésped</a></p>` : ''}`;
+      ${b.guest_phone ? `<p class="wa-actions"><a class="btn btn--outline btn--sm" href="https://wa.me/${esc(waPhone(b.guest_phone))}" target="_blank" rel="noopener">WhatsApp al huésped</a>
+      ${b.guideUrl ? `<a class="btn btn--primary btn--sm" href="https://wa.me/${esc(waPhone(b.guest_phone))}?text=${encodeURIComponent(guideText(b))}" target="_blank" rel="noopener">Enviar guía por WhatsApp</a>` : ''}</p>` : ''}`;
     const btns = [];
     if (b.payment_method === 'transfer' && ['pending', 'expired', 'cancelled'].includes(b.status)) {
       btns.push({ label: 'Confirmar pago recibido', cls: 'btn--primary', onClick: async () => {

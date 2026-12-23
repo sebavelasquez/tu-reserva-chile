@@ -511,6 +511,8 @@ p { margin: 0 0 1em; }
 .alert--error { background: #fdecea; color: #8a1f13; }
 .alert--ok { background: #e6f6ee; color: #135c3b; }
 .alert--info { background: var(--sky-100); color: var(--navy); }
+.guide-note { margin: 20px 0; text-align: center; }
+.guide-note p { margin: 0 0 12px; }
 
 /* Lightbox */
 .lightbox { position: fixed; inset: 0; z-index: 80; background: rgba(0, 10, 25, .94); display: grid; grid-template-rows: auto 1fr auto; color: #fff; animation: menuIn .3s var(--ease); }

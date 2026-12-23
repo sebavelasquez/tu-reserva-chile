@@ -34,6 +34,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       <p class="note">${b.paymentMethod === 'transfer' ? 'Pagado por transferencia' : `Pagado con ${b.paymentMethod === 'mercadopago' ? 'Mercado Pago' : 'Webpay'}`}${b.card ? ` · tarjeta ${esc(b.card)}` : ''}${b.authCode && b.paymentMethod === 'webpay' ? ` · autorización ${esc(b.authCode)}` : ''}</p>
       <p class="note">${esc(b.address)}</p>
       <div class="step-actions"><a class="btn btn--primary" href="${esc(wa)}" target="_blank" rel="noopener">Avisar${b.hostName ? ' a ' + esc(b.hostName) : ''} por WhatsApp</a><a class="btn btn--outline" href="/que-hacer">Planifica tu visita</a></div>`;
+    if (b.guideUrl) { // guía del huésped, sólo si el sitio la tiene
+      box.querySelector('.step-actions').insertAdjacentHTML('beforebegin', `<div class="alert alert--info guide-note"><p><strong>Antes de viajar, lee la guía de tu estadía.</strong> Tiene los horarios, qué traer y las normas del lugar.</p><a class="btn btn--primary" href="${esc(b.guideUrl)}">Ver guía de tu estadía</a></div>`);
+      box.querySelector('.step-actions .btn--primary').className = 'btn btn--outline';
+    }
     return;
   }
   if (b.status === 'pending' && b.paymentMethod === 'transfer') {

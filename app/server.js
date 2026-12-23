@@ -266,6 +266,7 @@ function createApp() {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     const m = customPages(req.tenant)[req.path];
     if (!m) return next();
+    if (m.guide) res.set('X-Robots-Tag', 'noindex'); // guía del huésped: no aparece en Google
     const cabin = m.cabin ? core.getCabinBySlug(String(m.cabin)) : null;
     render(req, res, m.view, {
       title: m.title || '', description: m.description || '', nav: m.nav || '', canonical: req.siteUrl + req.path,
@@ -334,7 +335,7 @@ function createApp() {
   app.get('/sitemap.xml', (req, res) => {
     const redirected = redirectsFor(req.tenant).map(([from]) => from.toLowerCase());
     const isRedirected = (u) => redirected.some((f) => (f.endsWith('/*') ? u === f.slice(0, -2) || u.startsWith(f.slice(0, -1)) : u === f));
-    const urls = [...Object.keys(PAGES).filter((p) => !SITEMAP_SKIP.has(p)), ...Object.keys(customPages(req.tenant)), ...core.listCabins().map((c) => `/cabanas/${c.slug}`)]
+    const urls = [...Object.keys(PAGES).filter((p) => !SITEMAP_SKIP.has(p)), ...Object.entries(customPages(req.tenant)).filter(([, m]) => !m.guide).map(([u]) => u), ...core.listCabins().map((c) => `/cabanas/${c.slug}`)]
       .filter((u) => !isRedirected(u));
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(req.siteUrl + u)}</loc></url>`).join('')}</urlset>`);
   });

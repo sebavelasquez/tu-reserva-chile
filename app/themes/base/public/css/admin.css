@@ -219,4 +219,4 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
   .cal-chip { font-size: 11px; padding: 2px 4px; min-height: 18px; }
   .cal-day__out, .cal-day__free { display: none; }
 }
-
+.wa-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }

@@ -490,3 +490,39 @@ test('Mercado Pago: la cartola lleva el nombre de cada alojamiento (máx. 13 car
   } finally { global.fetch = realFetch; }
   assert.deepEqual(sent, ['CONGUILLIO', 'HOSTAL DEMO']);
 });
+
+test('guía del huésped: sólo en el sitio que la tiene, y sólo con la reserva pagada', async () => {
+  const mail = require('../src/mail');
+  const add = (slug, token) => runWithTenant(platform.getTenantBySlug(slug), () => {
+    const cabin = db.prepare('SELECT id FROM cabins LIMIT 1').get().id;
+    return Number(db.prepare(`INSERT INTO bookings (code, public_token, cabin_id, check_in, check_out, nights, guests, guest_name, guest_email, guest_phone, lodging_total, extras_total, total, status, payment_method, source)
+      VALUES (?, ?, ?, '2031-03-01', '2031-03-03', 2, 2, 'Ana Soto', 'ana@demo.test', '+56 9 1111 2222', 1000, 0, 1000, 'paid', 'transfer', 'web')`).run('GUIA' + slug.slice(0, 4).toUpperCase(), token, cabin).lastInsertRowid);
+  });
+  const HC = platform.domainsOf('conguillio').map((d) => d.domain || d)[0];
+  const [tc, td] = ['guiaconguillio_0123456789', 'guiademo_012345678901234'];
+  const idC = add('conguillio', tc); const idD = add('demo', td);
+
+  const page = await req(HC, 'GET', '/guia-del-huesped');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers['x-robots-tag'], 'noindex');
+  assert.doesNotMatch(page.text, /\{\{/);
+  assert.doesNotMatch((await req(HC, 'GET', '/sitemap.xml')).text, /guia-del-huesped/);
+  assert.equal((await req('hostaldemo.cl', 'GET', '/guia-del-huesped')).status, 404);
+
+  assert.equal((await req(HC, 'GET', '/api/bookings/result/' + tc)).json.guideUrl, '/guia-del-huesped');
+  assert.equal((await req('hostaldemo.cl', 'GET', '/api/bookings/result/' + td)).json.guideUrl, null);
+  const l = await req(HC, 'POST', '/api/admin/login', { body: { email: 'admin@conguillio.test', password: PW } });
+  const cookie = l.headers['set-cookie'][0].split(';')[0];
+  assert.match((await req(HC, 'GET', '/api/admin/bookings/' + idC, { cookie })).json.guideUrl, /^http.*\/guia-del-huesped$/);
+  assert.equal('guideUrl' in (await req('hostaldemo.cl', 'GET', '/api/admin/bookings/' + idD, { cookie: (await loginDemo()).cookie })).json, false);
+  runWithTenant(platform.getTenantBySlug('conguillio'), () => db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(idC));
+  assert.equal((await req(HC, 'GET', '/api/bookings/result/' + tc)).json.guideUrl, null);
+
+  runWithTenant(platform.getTenantBySlug('conguillio'), () => {
+    assert.match(mail.guideBlock('https://x.test'), /href="https:\/\/x\.test\/guia-del-huesped"[\s\S]*/);
+    assert.match(mail.guideBlock('https://x.test'), /toallas/);
+  });
+  runWithTenant(platform.getTenantBySlug('demo'), () => assert.equal(mail.guideBlock('https://x.test'), ''));
+  runWithTenant(platform.getTenantBySlug('conguillio'), () => db.prepare('DELETE FROM bookings WHERE id = ?').run(idC));
+  runWithTenant(platform.getTenantBySlug('demo'), () => db.prepare('DELETE FROM bookings WHERE id = ?').run(idD));
+});
