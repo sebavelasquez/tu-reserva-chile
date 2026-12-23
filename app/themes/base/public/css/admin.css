@@ -36,12 +36,14 @@ body.admin { background: var(--cloud); }
 .ph p { margin: 4px 0 0; color: var(--graphite); }
 .ph__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
-.kpi { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 14px; margin-bottom: 10px; }
+/* Etiqueta, número y enlace comparten filas con los bloques vecinos (subgrid): quedan a la misma altura
+   aunque una etiqueta ocupe dos líneas o un bloque no tenga enlace. */
+.kpi { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 14px; display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; align-items: start; }
 .kpi span { color: var(--graphite); font-size: 14px; }
 .kpi strong { display: block; font-size: 30px; color: var(--navy); font-weight: 800; }
 .kpi--warn { border-color: #f1b3a8; background: #fff6f4; }
-.kpi--link { text-align: left; font: inherit; cursor: pointer; display: block; width: 100%; transition: border-color .15s, box-shadow .15s; }
+.kpi--link { text-align: left; font: inherit; cursor: pointer; width: 100%; transition: border-color .15s, box-shadow .15s; }
 .kpi--link:hover, .kpi--link:focus-visible { border-color: var(--blue); box-shadow: 0 2px 10px rgba(0, 0, 0, .08); }
 .kpi--link em { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--blue); }
 
@@ -164,7 +166,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .app--super { grid-template-columns: 1fr; }
 .app--super .main { max-width: 1100px; margin: 0 auto; width: 100%; }
 .tenant-card h2 { font-size: 20px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.kpis--sm { margin: 12px 0; }
+.kpis--sm { margin: 12px 0 0; }
 .kpis--sm .kpi { padding: 12px; }
 .kpis--sm .kpi strong { font-size: 22px; }
 .dom { display: inline-flex; align-items: center; gap: 4px; background: var(--cloud); border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 14px; margin: 2px; }

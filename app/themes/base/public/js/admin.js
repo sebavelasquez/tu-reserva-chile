@@ -160,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="ph"><div><h1>Resumen</h1><p>Hoy es ${esc(parse(d.today).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }))}</p></div>
         <div class="ph__actions"><button class="btn btn--primary" data-act="block">Bloquear fechas</button><button class="btn btn--outline" data-act="manual">Reserva manual</button></div></div>
       <div class="kpis">
-        <div class="kpi"><span>Ingresos Webpay del mes</span><strong>${clp(d.stats.revenueMonth)}</strong></div>
+        <div class="kpi"><span>Ingresos del mes</span><strong>${clp(d.stats.revenueMonth)}</strong></div>
         <button type="button" class="kpi kpi--link" data-goto="calendar"><span>Reservas con llegada este mes</span><strong>${d.stats.bookingsMonth}</strong><em>Ver calendario →</em></button>
         <button type="button" class="kpi kpi--link" data-goto="calendar"><span>Alojamientos ocupados hoy</span><strong>${d.stats.inHouse}</strong><em>Ver calendario →</em></button>
         <button type="button" class="kpi kpi--link" data-goto="bookings" data-filter="pending"><span>Pagos online en curso</span><strong>${d.stats.pending}</strong><em>Ver reservas →</em></button>
