@@ -3,6 +3,7 @@
 // retorno: siempre se consulta el pago a la API de Mercado Pago antes de confirmar.
 const crypto = require('node:crypto');
 const { mpConfig } = require('./payment-config');
+const { currentTenant } = require('./tenancy');
 
 const API = 'https://api.mercadopago.com';
 const enabled = () => mpConfig().ready;
@@ -26,6 +27,19 @@ async function mp(path, { method = 'GET', body, idempotencyKey, token } = {}) {
   return data;
 }
 
+/**
+ * Nombre que ve el huésped en la cartola de su tarjeta: máx. 13 caracteres (límite de Mercado Pago), sin tildes.
+ * Si no cabe, primero se quitan los espacios y luego el tipo de alojamiento: "Cabañas Conguillío" → CONGUILLIO.
+ */
+function statementName(name) {
+  const clean = String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (clean.length <= 13) return clean;
+  const joined = clean.replace(/ /g, '');
+  if (joined.length <= 13) return joined;
+  const short = clean.replace(/^(CABANAS?|DOMOS?|HOSTAL|HOTEL|LODGE|REFUGIO|HOSTERIA|COMPLEJO|CAMPING|CASA) (Y (CABANAS?|DOMOS?) )?/, '');
+  return (short.length <= 13 ? short : short.replace(/ /g, '')).slice(0, 13);
+}
+
 /** Crea la preferencia de pago y devuelve la URL a la que se redirige al huésped. */
 /** base: URL del sitio del cliente (https://dominio), para las URLs de retorno. */
 async function createPreference(b, cabinName, base) {
@@ -39,7 +53,7 @@ async function createPreference(b, cabinName, base) {
       back_urls: { success: `${base}/api/mp/return`, failure: `${base}/api/mp/return`, pending: `${base}/api/mp/return` },
       auto_return: 'approved',
       binary_mode: true, // sólo aprobado o rechazado (sin pagos "pendientes" en efectivo)
-      statement_descriptor: 'CABANASCONGUILLIO',
+      statement_descriptor: statementName(currentTenant().name),
       expires: true,
       expiration_date_to: b.expires_at,
       ...(base.startsWith('https://') ? { notification_url: `${base}/api/mp/webhook` } : {}),
@@ -56,4 +70,4 @@ const refund = (id, amount) => mp(`/v1/payments/${encodeURIComponent(id)}/refund
 /** Verifica un token (para el botón "Probar" del panel). */
 const whoami = (token) => mp('/users/me', { token });
 
-module.exports = { enabled, createPreference, getPayment, refund, whoami };
+module.exports = { statementName, enabled, createPreference, getPayment, refund, whoami };

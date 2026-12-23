@@ -469,3 +469,24 @@ test('Mercado Pago: "Probar conexión" sirve con el token recién escrito, sin g
     assert.equal((await probar(tk)).status, 502);
   } finally { global.fetch = realFetch; }
 });
+
+test('Mercado Pago: la cartola lleva el nombre de cada alojamiento (máx. 13 caracteres)', async () => {
+  const mercadopago = require('../src/mercadopago');
+  const { setSecret } = require('../src/secrets');
+  const cases = { 'Cabañas Conguillío': 'CONGUILLIO', 'Canto de Robles': 'CANTODEROBLES', 'Hostal Demo': 'HOSTAL DEMO', Cabañas: 'CABANAS', 'Un nombre larguísimo de alojamiento': 'UNNOMBRELARGU' };
+  for (const [name, want] of Object.entries(cases)) assert.equal(mercadopago.statementName(name), want);
+
+  const realFetch = global.fetch;
+  const sent = [];
+  global.fetch = async (url, o) => { sent.push(JSON.parse(o.body).statement_descriptor); return new Response(JSON.stringify({ init_point: 'https://mp.test/pagar' })); };
+  try {
+    for (const slug of ['conguillio', 'demo']) {
+      await runWithTenant(platform.getTenantBySlug(slug), async () => {
+        setSecret('mp_access_token', 'APP_USR-1234567890123456-abcdef');
+        await mercadopago.createPreference({ code: 'X1', nights: 1, total: 1000, guest_name: 'Ana', guest_email: 'ana@demo.test', expires_at: new Date().toISOString() }, 'Pieza', 'https://demo.test');
+        setSecret('mp_access_token', '');
+      });
+    }
+  } finally { global.fetch = realFetch; }
+  assert.deepEqual(sent, ['CONGUILLIO', 'HOSTAL DEMO']);
+});
