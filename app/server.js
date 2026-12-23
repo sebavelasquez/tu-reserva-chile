@@ -117,6 +117,9 @@ const PAGES = {
 };
 const SITEMAP_SKIP = new Set(['/reserva/resultado', '/sobre-mi', '/alojamientos']);
 
+/** ¿Son el mismo dominio, uno con www y el otro sin? */
+const isWwwTwin = (a, b) => a === `www.${b}` || b === `www.${a}`;
+
 function createApp() {
   platform.bootstrap();
   const app = express();
@@ -168,6 +171,13 @@ function createApp() {
     // URL del sitio: BASE_URL si es válida (modo single); si no, el dominio de la visita.
     req.siteUrl = config.tenantMode === 'single' && config.baseUrl ? config.baseUrl
       : `${config.isProd ? 'https' : req.protocol}://${req.get('host')}`; // en producción siempre https
+    // www ↔ sin www: una sola dirección, la de BASE_URL. Sin esto, desde la otra se ve el sitio pero el
+    // control de origen rechaza reservas e inicio de sesión. Otros dominios (el temporal) no se redirigen.
+    if (config.tenantMode === 'single' && config.baseUrl && isWwwTwin(platform.normalizeHost(req.get('host')), new URL(config.baseUrl).hostname)) {
+      res.set('Cache-Control', 'public, max-age=3600'); // corto: si BASE_URL estaba mal, el navegador no lo recuerda para siempre
+      const target = req.originalUrl.startsWith('/') ? req.originalUrl : '/';
+      return res.redirect(['GET', 'HEAD'].includes(req.method) ? 301 : 308, config.baseUrl + target);
+    }
     if (!r) return res.status(404).type('text').send('Sitio no encontrado.');
     if (r.type === 'platform') { req.isPlatform = true; return next(); }
     if (r.tenant.status !== 'active') return res.status(503).type('text').send('Este sitio no está disponible temporalmente.');
