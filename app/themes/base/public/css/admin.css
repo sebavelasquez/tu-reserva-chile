@@ -111,6 +111,11 @@ table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .btn--danger { background: #fff; color: var(--danger); border-color: #f1b3a8; }
 .btn--danger:hover { background: var(--danger); color: #fff; }
 .dl { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; font-size: 15px; margin: 0; }
+.modal--ask { width: min(460px, calc(100vw - 24px)); }
+.modal--ask .modal__head h2 { overflow-wrap: anywhere; }
+.modal--ask .modal__body p { margin: 0; }
+.modal--ask .modal__foot .btn--danger { margin-right: 0; }
+.refund__amount { margin-top: 18px; }
 .dl dt { color: var(--graphite); }
 .dl dd { margin: 0; color: var(--ink); word-break: break-word; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 12px; z-index: 100; font-weight: 600; box-shadow: var(--shadow-pop); }

@@ -72,6 +72,13 @@
       <div class="modal__foot"><button type="button" class="btn btn--primary" data-picker-ok hidden>Agregar seleccionadas</button></div>
     </div>
   </dialog>
+  <dialog class="modal modal--ask" data-ask aria-labelledby="ask-title" aria-describedby="ask-text">
+    <form method="dialog" class="modal__inner">
+      <div class="modal__head"><h2 id="ask-title" data-ask-title></h2></div>
+      <div class="modal__body" data-ask-body><p id="ask-text" data-ask-text></p></div>
+      <div class="modal__foot"><button type="button" class="btn btn--outline" data-ask-no>Volver</button><button type="button" class="btn btn--primary" data-ask-ok></button></div>
+    </form>
+  </dialog>
   <div class="toast" data-toast role="status" aria-live="polite" hidden></div>
 </body>
 </html>

@@ -75,6 +75,30 @@ document.addEventListener('DOMContentLoaded', () => {
   $('[data-modal-close]').addEventListener('click', () => modal.close());
   const val = (name) => { const el = $(`[data-modal-body] [name="${name}"]`); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : null; };
 
+  // ---------- Confirmaciones ----------
+  // Pregunta con el diseño del panel (reemplaza a confirm()). Se abre encima de otra ventana si hace falta.
+  // text: "¿Pregunta? Explicación opcional". Devuelve true sólo si se acepta; Escape y Volver = false.
+  // La respuesta sale del clic mismo, no del evento "close": el navegador puede demorarlo y mezclar dos preguntas.
+  const askBox = $('[data-ask]');
+  let answer = null; // resuelve la pregunta abierta
+  const settle = (yes) => { const done = answer; answer = null; if (askBox.open) askBox.close(); if (done) done(yes); };
+  $('[data-ask-ok]').addEventListener('click', (e) => { e.preventDefault(); settle(true); });
+  $('[data-ask-no]').addEventListener('click', (e) => { e.preventDefault(); settle(false); });
+  askBox.addEventListener('cancel', (e) => { e.preventDefault(); settle(false); }); // Escape
+  askBox.addEventListener('close', () => { if (!askBox.open) settle(false); });
+  function ask(text, okLabel, danger = false) {
+    settle(false); // si quedó otra pregunta abierta, cuenta como "no"
+    const cut = text.indexOf('? ') + 1;
+    $('[data-ask-title]').textContent = cut ? text.slice(0, cut) : text;
+    $('[data-ask-text]').textContent = cut ? text.slice(cut + 1) : '';
+    $('[data-ask-body]').hidden = !cut;
+    const ok = $('[data-ask-ok]');
+    ok.textContent = okLabel;
+    ok.className = `btn ${danger ? 'btn--danger' : 'btn--primary'}`;
+    askBox.showModal();
+    return new Promise((resolve) => { answer = resolve; });
+  }
+
   // ---------- Sesión ----------
   function showLogin(msg) {
     $('[data-view="app"]').hidden = true;
@@ -174,30 +198,62 @@ document.addEventListener('DOMContentLoaded', () => {
     const btns = [];
     if (b.payment_method === 'transfer' && ['pending', 'expired', 'cancelled'].includes(b.status)) {
       btns.push({ label: 'Confirmar pago recibido', cls: 'btn--primary', onClick: async () => {
-        if (!confirm(`¿Confirmas que recibiste la transferencia de ${clp(b.total)}? Se enviará la confirmación al huésped.`)) return true;
+        if (!(await ask(`¿Confirmas que recibiste la transferencia de ${clp(b.total)}? Se enviará la confirmación al huésped.`, 'Sí, la recibí'))) return true;
         await api(`/bookings/${id}/confirm-payment`, { method: 'POST', body: {} });
         toast('Pago confirmado y reserva pagada'); refresh();
       } });
     }
     if (['paid', 'manual', 'pending'].includes(b.status)) {
       btns.push({ label: 'Cancelar reserva', cls: 'btn--danger', onClick: async () => {
-        if (!confirm(`¿Cancelar la reserva ${b.code}? Las fechas quedarán libres.`)) return true;
+        if (!(await ask(`¿Cancelar la reserva ${b.code}? Las fechas quedarán libres.`, 'Cancelar reserva', true))) return true;
         const r = await api(`/bookings/${id}/cancel`, { method: 'POST', body: {} });
         toast(r.note || 'Reserva cancelada'); refresh();
       } });
     }
     const canRefund = ['paid', 'cancelled', 'failed'].includes(b.status) && ((b.payment_method === 'webpay' && b.webpay_token && (b.webpay_auth_code || b.webpay_status === 'NEEDS_MANUAL_REFUND')) || (b.payment_method === 'mercadopago' && b.mp_payment_id));
     if (canRefund && role === 'owner') {
-      btns.push({ label: `Reembolsar por ${PAY[b.payment_method]}`, onClick: async () => {
-        const amount = prompt(`Monto a reembolsar (máximo ${b.total}):`, String(b.total));
-        if (!amount) return true;
-        if (!confirm(`¿Confirmas el reembolso de ${clp(amount)} al huésped? Esta acción no se puede deshacer.`)) return true;
-        await api(`/bookings/${id}/refund`, { method: 'POST', body: { amount: Number(amount) } });
-        toast('Reembolso solicitado'); refresh();
-      } });
+      btns.push({ label: `Reembolsar por ${PAY[b.payment_method]}`, onClick: () => { modal.close(); refundModal(b); return true; } });
     }
     btns.push({ label: 'Cerrar', cls: 'btn--primary' });
     openModal(`Reserva ${b.code}`, html, btns);
+  }
+
+  // ---------- Reembolso ----------
+  function refundModal(b) {
+    const via = PAY[b.payment_method];
+    let sending = false; // evita dos devoluciones por un doble clic o Enter repetido
+    openModal('Reembolsar pago', `
+      <dl class="dl"><dt>Reserva</dt><dd>${esc(b.code)}</dd><dt>Huésped</dt><dd>${esc(b.guest_name)}</dd><dt>Pagado</dt><dd>${clp(b.total)} con ${esc(via)}</dd></dl>
+      <div class="field refund__amount"><label for="r-amount">Monto a reembolsar (CLP)</label>
+        <input id="r-amount" type="number" name="amount" inputmode="numeric" min="1" max="${b.total}" step="1" value="${b.total}" aria-describedby="r-note"></div>
+      <div id="r-note" data-refund-note aria-live="polite"></div>`, [
+      { label: 'Volver', onClick: () => { modal.close(); bookingModal(b.id).catch((e) => toast(e.message, true)); return true; } },
+      { label: 'Reembolsar', cls: 'btn--primary', onClick: async () => {
+        const amount = Number(val('amount'));
+        if (sending || !valid(amount)) return true;
+        sending = true;
+        try { await api(`/bookings/${b.id}/refund`, { method: 'POST', body: { amount } }); } finally { sending = false; }
+        toast(`Reembolso de ${clp(amount)} solicitado`); refresh();
+      } },
+    ]);
+    const valid = (n) => Number.isInteger(n) && n >= 1 && n <= b.total;
+    const input = $('#r-amount');
+    const go2 = $('[data-modal-foot] .btn--primary');
+    const paint = () => {
+      const n = Number(input.value);
+      const ok = valid(n);
+      input.setAttribute('aria-invalid', String(!ok));
+      go2.disabled = !ok;
+      go2.textContent = ok ? `Reembolsar ${clp(n)}` : 'Reembolsar';
+      const effect = n === b.total
+        ? `La reserva quedará como <strong>Reembolsada</strong>${b.status === 'paid' ? ' y sus fechas se liberarán' : ''}.`
+        : b.status === 'paid' ? 'Es una devolución parcial: la reserva seguirá <strong>Pagada</strong> y sus fechas ocupadas.' : 'Es una devolución parcial: el estado de la reserva no cambia.';
+      $('[data-refund-note]').innerHTML = ok
+        ? `<div class="alert alert--info">${effect} El dinero vuelve al medio de pago del huésped y puede tardar varios días. <strong>No se puede deshacer.</strong></div>`
+        : `<div class="alert alert--error">Escribe un monto entre $1 y ${clp(b.total)}, sin decimales.</div>`;
+    };
+    input.addEventListener('input', paint);
+    paint();
   }
 
   function refresh() { go(location.hash.slice(1) || 'dashboard'); }
@@ -266,7 +322,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function blockInfo(k, cabins) {
     openModal('Fechas bloqueadas', `<dl class="dl"><dt>Alojamiento</dt><dd>${esc(cabins.find((c) => c.id === k.cabin_id)?.name)}</dd><dt>Noches</dt><dd>${esc(dshort(k.start_date))} → ${esc(dshort(k.end_date))} (salida)</dd><dt>Motivo</dt><dd>${esc(k.reason || '—')}</dd></dl>`, [
-      { label: 'Eliminar bloqueo', cls: 'btn--danger', onClick: async () => { if (!confirm('¿Eliminar el bloqueo? Esas fechas quedarán disponibles en la web.')) return true; await api('/blocks/' + k.id, { method: 'DELETE' }); toast('Bloqueo eliminado'); refresh(); } },
+      { label: 'Eliminar bloqueo', cls: 'btn--danger', onClick: async () => { if (!(await ask('¿Eliminar el bloqueo? Esas fechas quedarán disponibles en la web.', 'Eliminar bloqueo', true))) return true; await api('/blocks/' + k.id, { method: 'DELETE' }); toast('Bloqueo eliminado'); refresh(); } },
       { label: 'Cerrar', cls: 'btn--primary' },
     ]);
   }
@@ -495,10 +551,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const inp = t.closest('.copy-row').querySelector('[data-copy-src]');
         try { await navigator.clipboard.writeText(inp.value); toast('Enlace copiado'); } catch { inp.select(); toast('Selecciona y copia el enlace', true); }
       } else if (t.closest('[data-rotate]')) {
-        if (!confirm('¿Generar un enlace nuevo? El anterior dejará de funcionar y tendrás que actualizarlo en Airbnb/Booking.')) return;
+        if (!(await ask('¿Generar un enlace nuevo? El anterior dejará de funcionar y tendrás que actualizarlo en Airbnb/Booking.', 'Generar enlace'))) return;
         await api('/ical/rotate/' + t.closest('[data-rotate]').dataset.rotate, { method: 'POST', body: {} }); toast('Enlace regenerado'); channels();
       } else if (t.closest('[data-rmsrc]')) {
-        if (!confirm('¿Quitar este calendario? Sus fechas dejarán de estar bloqueadas.')) return;
+        if (!(await ask('¿Quitar este calendario? Sus fechas dejarán de estar bloqueadas.', 'Quitar calendario', true))) return;
         await api('/ical/sources/' + t.closest('[data-rmsrc]').dataset.rmsrc, { method: 'DELETE' }); toast('Calendario quitado'); channels();
       } else if (t.closest('[data-sync]')) {
         t.classList.add('is-loading');
@@ -593,7 +649,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const del = e.target.closest('[data-del]');
         if (del) {
           e.stopPropagation();
-          if (!confirm('¿Eliminar esta foto de la biblioteca? Si está en uso en el sitio, dejará de verse.')) return;
+          if (!(await ask('¿Eliminar esta foto de la biblioteca? Si está en uso en el sitio, dejará de verse.', 'Eliminar foto', true))) return;
           await api('/media/' + del.dataset.del.split('/').pop(), { method: 'DELETE' });
           chosen.delete(del.dataset.del);
           return load();
@@ -665,7 +721,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <label class="chk full"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}> Visible y reservable en la web</label>
     </div>`, [
       ...(isNew ? [] : [{ label: 'Eliminar', cls: 'btn--danger', onClick: async () => {
-        if (!confirm(`¿Eliminar "${c.name}"? Sólo se puede si no tiene reservas.`)) return true;
+        if (!(await ask(`¿Eliminar "${c.name}"? Sólo se puede si no tiene reservas.`, 'Eliminar alojamiento', true))) return true;
         await api('/cabins/' + c.id, { method: 'DELETE' }); toast('Eliminado'); cabins();
       } }]),
       { label: 'Cancelar' },
@@ -880,7 +936,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="card">${list.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Nombre</th><th>Alojamiento</th><th>Desde</th><th>Hasta</th><th>Precio/noche</th><th>Mín. noches</th><th></th></tr></thead><tbody>
       ${list.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.cabin || 'Todos')}</td><td>${esc(r.start_date)}</td><td>${esc(r.end_date)}</td><td>${clp(r.price)}</td><td>${r.min_nights || '—'}</td><td><button class="btn btn--danger btn--sm" data-del="${r.id}">Eliminar</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="muted">No hay temporadas. Se usan los precios base de cada cabaña.</p>'}</div>`;
-    $$('[data-del]').forEach((b) => b.addEventListener('click', async () => { if (!confirm('¿Eliminar esta temporada?')) return; await api('/rates/' + b.dataset.del, { method: 'DELETE' }); toast('Eliminada'); rates(); }));
+    $$('[data-del]').forEach((b) => b.addEventListener('click', async () => { if (!(await ask('¿Eliminar esta temporada?', 'Eliminar temporada', true))) return; await api('/rates/' + b.dataset.del, { method: 'DELETE' }); toast('Eliminada'); rates(); }));
     $('[data-act="new"]').addEventListener('click', () => openModal('Nueva temporada', `<div class="grid2">
       <div class="field full"><label>Nombre</label><input name="name" placeholder="Temporada alta verano" maxlength="80"></div>
       <div class="field full"><label>Alojamiento</label><select name="cabinId"><option value="">Todos</option>${cabs.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
@@ -923,7 +979,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $$('[data-edit]').forEach((b) => b.addEventListener('click', () => {
       const x = list.find((e) => e.id === Number(b.dataset.edit));
       openModal(`Editar ${x.name}`, form(x), [
-        { label: 'Eliminar', cls: 'btn--danger', onClick: async () => { if (!confirm('¿Eliminar este extra? Las reservas antiguas conservan su detalle.')) return true; await api('/extras/' + x.id, { method: 'DELETE' }); toast('Eliminado'); extras(); } },
+        { label: 'Eliminar', cls: 'btn--danger', onClick: async () => { if (!(await ask('¿Eliminar este extra? Las reservas antiguas conservan su detalle.', 'Eliminar extra', true))) return true; await api('/extras/' + x.id, { method: 'DELETE' }); toast('Eliminado'); extras(); } },
         { label: 'Cancelar' },
         { label: 'Guardar', cls: 'btn--primary', onClick: async () => { await api('/extras/' + x.id, { method: 'PUT', body: body() }); toast('Guardado'); extras(); } },
       ]);
@@ -1047,11 +1103,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const act = (path, extra = {}) => api(`/users/${u.id}/${path}`, { method: 'POST', body: { current: $('#u-current').value, ...extra } });
       openModal(u.email, `<div class="grid2">${roleField(u.role)}${passField}</div>`, [
         { label: 'Eliminar', cls: 'btn--danger', onClick: async () => {
-          if (!confirm(`¿Eliminar a ${u.email}? No podrá volver a entrar al panel.`)) return true;
+          if (!(await ask(`¿Eliminar a ${u.email}? No podrá volver a entrar al panel.`, 'Eliminar usuario', true))) return true;
           await act('delete'); toast('Usuario eliminado'); users();
         } },
         { label: 'Nueva contraseña', onClick: async () => {
-          if (!confirm(`¿Crear una contraseña nueva para ${u.email}? La actual dejará de funcionar.`)) return true;
+          if (!(await ask(`¿Crear una contraseña nueva para ${u.email}? La actual dejará de funcionar.`, 'Crear contraseña'))) return true;
           const r = await act('reset'); modal.close(); showTemp(r); return true;
         } },
         { label: 'Guardar tipo', cls: 'btn--primary', onClick: async () => { await act('role', { role: val('role') }); toast('Usuario actualizado'); users(); } },
