@@ -65,20 +65,20 @@ router.post('/login', loginLimiter, async (req, res) => {
   }
   const csrf = auth.createSession(res, admin.id, req.ip);
   audit(admin.email, 'login.ok', null, req.ip);
-  res.json({ email: admin.email, role: admin.role, csrf });
+  res.json({ email: admin.email, role: admin.role, protected: Boolean(admin.protected), csrf });
 });
 
 router.get('/me', (req, res) => {
   const s = auth.loadSession(req);
   if (!s) return res.status(401).json({ error: 'No autorizado' });
-  res.json({ email: s.email, role: s.role, csrf: s.csrf });
+  res.json({ email: s.email, role: s.role, protected: Boolean(s.protected), csrf: s.csrf });
 });
 
 router.use(auth.requireAdmin);
 
 // Reservado al Dueño: credenciales de pago, reembolsos y usuarios. "Soporte" puede hacer todo lo demás.
 router.use('/payments', auth.requireOwner);
-router.use('/users', auth.requireOwner);
+router.use('/users', auth.requireUsersAccess);
 
 router.post('/logout', (req, res) => {
   auth.destroySession(req, res);
@@ -117,6 +117,7 @@ const targetUser = (req, res, next) => {
   req.target = auth.getUser(Number(req.params.id));
   if (!req.target) return res.status(404).json({ error: 'Ese usuario ya no existe.' });
   if (req.target.id === req.admin.id) return res.status(400).json({ error: 'No puedes modificar tu propio usuario aquí. Tu email y contraseña se cambian en Ajustes.' });
+  if (req.target.protected) return res.status(403).json({ error: 'La cuenta de soporte está protegida: no se puede modificar desde el panel.' });
   next();
 };
 router.get('/users', (req, res) => res.json(auth.listUsers().map((u) => ({ ...u, me: u.id === req.admin.id }))));

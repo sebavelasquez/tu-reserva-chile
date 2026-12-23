@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const { $, $$, esc, clp, todayStr, addDays, diffDays, parse, fmtShort } = window.CC;
   let csrf = '';
   let me = '';
+  let isProtected = false; // cuenta de soporte protegida: además ve Usuarios y crea contraseñas nuevas
   let role = 'support'; // 'owner' = Dueño (todo) · 'support' = Soporte (sin pagos, reembolsos ni usuarios). El servidor es quien lo exige.
   const panel = $('[data-panel]');
 
@@ -110,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-view="login"]').hidden = true;
     $('[data-view="app"]').hidden = false;
     $('[data-me]').innerHTML = esc(me) + (role === 'owner' ? '' : '<br>Usuario Soporte');
-    $$('[data-owner]').forEach((b) => { b.hidden = role !== 'owner'; });
+    $$('[data-owner]').forEach((b) => { b.hidden = role !== 'owner' && !(isProtected && b.dataset.tab === 'users'); });
     go(location.hash.slice(1) || 'dashboard');
   }
   $('[data-login]').addEventListener('submit', async (e) => {
@@ -120,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.classList.add('is-loading');
     try {
       const r = await api('/login', { method: 'POST', body: { email: f.email.value, password: f.password.value } });
-      csrf = r.csrf; me = r.email; role = r.role; f.reset(); showApp();
+      csrf = r.csrf; me = r.email; role = r.role; isProtected = r.protected; f.reset(); showApp();
     } catch (err) {
       $('[data-login-status]').innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
     } finally { btn.classList.remove('is-loading'); }
@@ -131,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const VIEWS = { dashboard, calendar, channels, bookings, cabins, site, payments, rates, extras, messages, users, settings };
   const OWNER_TABS = ['payments', 'users'];
   function go(tab) {
-    if (!VIEWS[tab] || (role !== 'owner' && OWNER_TABS.includes(tab))) tab = 'dashboard';
+    if (!VIEWS[tab] || (role !== 'owner' && OWNER_TABS.includes(tab) && !(isProtected && tab === 'users'))) tab = 'dashboard';
     $$('[data-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
     history.replaceState(null, '', '#' + tab);
     panel.onclick = null; // cada vista registra sus propios clics
@@ -1077,13 +1078,14 @@ document.addEventListener('DOMContentLoaded', () => {
   async function users() {
     const list = await api('/users');
     panel.innerHTML = `<div class="ph"><div><h1>Usuarios</h1><p>Quiénes pueden entrar a este panel. Cada persona usa su propio email y contraseña, y sus cambios quedan en Ajustes → Actividad reciente.</p></div>
-      <div class="ph__actions"><button class="btn btn--primary" data-act="new">Agregar usuario</button></div></div>
+      ${role === 'owner' ? '<div class="ph__actions"><button class="btn btn--primary" data-act="new">Agregar usuario</button></div>' : ''}</div>
       <div class="card"><div class="table-wrap"><table class="t t--users"><thead><tr><th>Usuario</th><th></th></tr></thead><tbody>
-        ${list.map((u) => `<tr><td>${esc(u.email)}${u.me ? ' <span class="muted">(tú)</span>' : ''}<br><span class="st ${u.role === 'owner' ? 'st--paid' : 'st--manual'}">${esc(ROLE_NAME[u.role] || u.role)}</span></td>
-          <td>${u.me ? '' : `<button type="button" class="btn btn--outline btn--sm" data-user="${u.id}" aria-label="Administrar ${esc(u.email)}">Administrar</button>`}</td></tr>`).join('')}
+        ${list.map((u) => `<tr><td>${esc(u.email)}${u.me ? ' <span class="muted">(tú)</span>' : ''}<br><span class="st ${u.role === 'owner' ? 'st--paid' : 'st--manual'}">${esc(ROLE_NAME[u.role] || u.role)}</span>${u.protected ? ' <span class="st st--manual">Protegida</span>' : ''}</td>
+          <td>${u.me ? '' : u.protected ? '<span class="muted">No se puede modificar</span>' : `<button type="button" class="btn btn--outline btn--sm" data-user="${u.id}" aria-label="Administrar ${esc(u.email)}">Administrar</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="card"><h2>Tipos de usuario</h2><dl class="dl"><dt>Dueño</dt><dd>Puede hacer todo.</dd>
-        <dt>Soporte</dt><dd>Edita el sitio, precios, fotos, calendario y reservas. No ve ni cambia los medios de pago, no hace reembolsos y no administra usuarios.</dd></dl></div>`;
+        <dt>Soporte</dt><dd>Edita el sitio, precios, fotos, calendario y reservas. No ve ni cambia los medios de pago, no hace reembolsos y no administra usuarios.</dd>
+        ${list.some((u) => u.protected) ? '<dt>Protegida</dt><dd>Cuenta de soporte de Tu Reserva Chile, para ayudarte si pierdes el acceso. Puede crear contraseñas nuevas para los demás usuarios. No se puede eliminar por error, y lo que hace queda en la actividad reciente.</dd>' : ''}</dl></div>`;
 
     const passField = '<div class="field full"><label for="u-current">Tu contraseña (para confirmar)</label><input id="u-current" type="password" name="current" autocomplete="current-password"></div>';
     const roleField = (r) => `<div class="field full"><label for="u-role">Tipo de usuario</label><select id="u-role" name="role">
@@ -1094,7 +1096,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <dl class="dl"><dt>Panel</dt><dd>${esc(location.origin)}/admin</dd><dt>Email</dt><dd>${esc(r.email)}</dd><dt>Contraseña</dt><dd><code>${esc(r.tempPassword)}</code></dd></dl>
       <p class="muted">Al entrar, debería cambiarla en Ajustes → Cambiar contraseña.</p>`, [{ label: 'Listo', cls: 'btn--primary' }]);
 
-    $('[data-act="new"]').addEventListener('click', () => openModal('Agregar usuario', `<div class="grid2">
+    $('[data-act="new"]')?.addEventListener('click', () => openModal('Agregar usuario', `<div class="grid2">
       <div class="field full"><label for="u-email">Email</label><input id="u-email" type="email" name="email" maxlength="150" autocomplete="off"></div>${roleField('support')}${passField}</div>`, [
       { label: 'Cancelar' },
       { label: 'Agregar', cls: 'btn--primary', onClick: async () => {
@@ -1106,15 +1108,17 @@ document.addEventListener('DOMContentLoaded', () => {
     $$('[data-user]', panel).forEach((b) => b.addEventListener('click', () => {
       const u = list.find((x) => x.id === Number(b.dataset.user));
       const act = (path, extra = {}) => api(`/users/${u.id}/${path}`, { method: 'POST', body: { current: $('#u-current').value, ...extra } });
+      const reset = { label: 'Nueva contraseña', onClick: async () => {
+        if (!(await ask(`¿Crear una contraseña nueva para ${u.email}? La actual dejará de funcionar.`, 'Crear contraseña'))) return true;
+        const r = await act('reset'); modal.close(); showTemp(r); return true;
+      } };
+      if (role !== 'owner') return openModal(u.email, `<div class="grid2">${passField}</div>`, [{ label: 'Cancelar' }, { ...reset, cls: 'btn--primary' }]);
       openModal(u.email, `<div class="grid2">${roleField(u.role)}${passField}</div>`, [
         { label: 'Eliminar', cls: 'btn--danger', onClick: async () => {
           if (!(await ask(`¿Eliminar a ${u.email}? No podrá volver a entrar al panel.`, 'Eliminar usuario', true))) return true;
           await act('delete'); toast('Usuario eliminado'); users();
         } },
-        { label: 'Nueva contraseña', onClick: async () => {
-          if (!(await ask(`¿Crear una contraseña nueva para ${u.email}? La actual dejará de funcionar.`, 'Crear contraseña'))) return true;
-          const r = await act('reset'); modal.close(); showTemp(r); return true;
-        } },
+        reset,
         { label: 'Guardar tipo', cls: 'btn--primary', onClick: async () => { await act('role', { role: val('role') }); toast('Usuario actualizado'); users(); } },
       ]);
     }));
@@ -1175,6 +1179,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---------- Inicio ----------
   (async () => {
-    try { const r = await api('/me'); csrf = r.csrf; me = r.email; role = r.role; showApp(); } catch { showLogin(); }
+    try { const r = await api('/me'); csrf = r.csrf; me = r.email; role = r.role; isProtected = r.protected; showApp(); } catch { showLogin(); }
   })();
 });

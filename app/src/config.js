@@ -58,6 +58,11 @@ const config = {
     email: env.ADMIN_EMAIL || '',
     password: env.ADMIN_PASSWORD || '',
   },
+  // Cuenta de soporte protegida (ver ensureSupportAccount en auth.js). Sin email, no hay cuenta protegida.
+  supportAccount: {
+    email: env.SUPPORT_EMAIL || '',
+    password: env.SUPPORT_PASSWORD || '',
+  },
 };
 
 if (isProd) {

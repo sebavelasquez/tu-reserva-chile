@@ -189,6 +189,8 @@ function tenantDb(slug) {
   addColumn(d, 'bookings', 'mp_payment_id', 'TEXT');
   addColumn(d, 'cabins', 'ical_token', 'TEXT');
   addColumn(d, 'admins', 'role', "TEXT NOT NULL DEFAULT 'owner'"); // owner (todo) | support (sin pagos, reembolsos ni usuarios)
+  addColumn(d, 'admins', 'protected', 'INTEGER NOT NULL DEFAULT 0'); // 1 = cuenta de soporte de la plataforma: nadie la modifica desde el panel
+  addColumn(d, 'admins', 'env_hash', 'TEXT'); // última SUPPORT_PASSWORD aplicada (hash)
   cache.set(slug, d);
   return d;
 }

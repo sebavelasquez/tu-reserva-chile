@@ -11,7 +11,7 @@ const { runWithTenant } = require('./src/tenancy');
 const { seed } = require('./src/seed');
 const { FORM_ACTION_HOSTS } = require('./src/webpay');
 const core = require('./src/booking-core');
-const { createAdmin } = require('./src/auth');
+const { createAdmin, ensureSupportAccount } = require('./src/auth');
 const { db } = require('./src/db');
 const { getContent, themeCss } = require('./src/content');
 const { siteVars, lodgingJsonLd } = require('./src/site-render');
@@ -379,6 +379,11 @@ async function start() {
         await createAdmin(config.bootstrapAdmin.email, config.bootstrapAdmin.password);
         console.log(`[admin] usuario inicial creado en ${def.slug}: ${config.bootstrapAdmin.email}`);
       }
+      // Un error aquí no debe impedir que el sitio abra.
+      try {
+        const support = await ensureSupportAccount(config.supportAccount.email, config.supportAccount.password);
+        if (support) console.log(`[admin] cuenta de soporte protegida en ${def.slug}: ${support}`);
+      } catch (e) { console.error('[admin] cuenta de soporte:', e.message); }
     });
   }
   setInterval(housekeeping, 60 * 1000).unref();

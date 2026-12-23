@@ -39,7 +39,7 @@ function destroySession(req, res) {
 function loadSession(req) {
   const token = req.cookies?.[COOKIE];
   if (!token || typeof token !== 'string' || token.length > 100) return null;
-  const s = db.prepare(`SELECT s.*, a.email, a.role FROM sessions s JOIN admins a ON a.id = s.admin_id
+  const s = db.prepare(`SELECT s.*, a.email, a.role, a.protected FROM sessions s JOIN admins a ON a.id = s.admin_id
                         WHERE s.id_hash = ? AND s.expires_at > ?`).get(sha256(token), new Date().toISOString());
   return s || null;
 }
@@ -56,13 +56,20 @@ function requireAdmin(req, res, next) {
       return res.status(403).json({ error: 'Token CSRF inválido. Recarga la página.' });
     }
   }
-  req.admin = { id: s.admin_id, email: s.email, role: s.role, csrf: s.csrf };
+  req.admin = { id: s.admin_id, email: s.email, role: s.role, protected: Boolean(s.protected), csrf: s.csrf };
   next();
 }
 
 /** Middleware (después de requireAdmin): sólo el Dueño. El rol se lee en cada petición: un cambio rige al instante. */
 function requireOwner(req, res, next) {
   if (req.admin.role !== 'owner') return res.status(403).json({ error: 'Sólo un usuario Dueño puede hacer esto.' });
+  next();
+}
+
+/** Usuarios: el Dueño administra; la cuenta de soporte protegida sólo mira y crea contraseñas nuevas. */
+function requireUsersAccess(req, res, next) {
+  const helper = req.admin.protected && (req.method === 'GET' || /^\/\d+\/reset\/?$/.test(req.path));
+  if (req.admin.role !== 'owner' && !helper) return res.status(403).json({ error: 'Sólo un usuario Dueño puede hacer esto.' });
   next();
 }
 
@@ -99,6 +106,7 @@ const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
 async function changeEmail(adminId, current, nextEmail) {
   const admin = db.prepare('SELECT * FROM admins WHERE id = ?').get(adminId);
   if (!admin || !(await bcrypt.compare(String(current), admin.password_hash))) return 'La contraseña actual no es correcta.';
+  if (admin.protected) return 'El email de la cuenta de soporte protegida se cambia en el servidor (SUPPORT_EMAIL).';
   const email = String(nextEmail || '').toLowerCase().trim();
   if (email.length > 150 || !EMAIL_RE.test(email)) return 'Escribe un email válido.';
   if (email === admin.email) return 'Ese ya es tu email de acceso.';
@@ -115,8 +123,8 @@ const checkPassword = async (adminId, pw) => {
   const a = db.prepare('SELECT password_hash FROM admins WHERE id = ?').get(adminId);
   return Boolean(a) && bcrypt.compare(String(pw), a.password_hash);
 };
-const listUsers = () => db.prepare('SELECT id, email, role, created_at FROM admins ORDER BY id').all();
-const getUser = (id) => db.prepare('SELECT id, email, role FROM admins WHERE id = ?').get(id);
+const listUsers = () => db.prepare('SELECT id, email, role, protected, created_at FROM admins ORDER BY id').all();
+const getUser = (id) => db.prepare('SELECT id, email, role, protected FROM admins WHERE id = ?').get(id);
 
 /** Crea un usuario con contraseña temporal (se devuelve UNA vez, no queda guardada en claro). */
 async function createUser(rawEmail, role) {
@@ -141,4 +149,34 @@ async function resetUserPassword(id) {
 const setUserRole = (id, role) => db.prepare('UPDATE admins SET role = ? WHERE id = ?').run(role, id);
 const deleteUser = (id) => db.prepare('DELETE FROM admins WHERE id = ?').run(id); // sus sesiones se borran en cascada
 
-module.exports = { requireOwner, ROLES, checkPassword, listUsers, getUser, createUser, resetUserPassword, setUserRole, deleteUser, verifyLogin, createSession, destroySession, loadSession, requireAdmin, createAdmin, changePassword, changeEmail, validatePasswordStrength };
+/**
+ * Cuenta de soporte protegida: visible en Usuarios, pero nadie la modifica desde el panel. Corre en cada arranque.
+ * - SUPPORT_EMAIL la crea o la marca como protegida; sin SUPPORT_EMAIL se quita la protección (fin del servicio).
+ * - SUPPORT_PASSWORD se aplica sólo cuando su valor cambia: cambiarla y reiniciar recupera el acceso,
+ *   y un reinicio normal no pisa la contraseña que se haya puesto después en Ajustes.
+ */
+async function ensureSupportAccount(rawEmail, password) {
+  const email = String(rawEmail || '').toLowerCase().trim();
+  if (email && (email.length > 150 || !EMAIL_RE.test(email))) throw new Error('SUPPORT_EMAIL no es un email válido');
+  const released = db.prepare('UPDATE admins SET protected = 0, env_hash = NULL WHERE protected = 1 AND email <> ?').run(email).changes;
+  if (released) audit('system', 'support.released', null);
+  if (!email) return null;
+  let acc = db.prepare('SELECT * FROM admins WHERE email = ?').get(email);
+  const pending = Boolean(password) && !(acc && acc.env_hash && await bcrypt.compare(password, acc.env_hash));
+  if (pending || !acc) {
+    const err = validatePasswordStrength(password);
+    if (err) throw new Error(`SUPPORT_PASSWORD: ${err}`);
+    const hash = await bcrypt.hash(password, 12);
+    db.prepare(`INSERT INTO admins (email, password_hash, role, env_hash) VALUES (?, ?, 'support', ?)
+                ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, env_hash = excluded.env_hash`).run(email, hash, hash);
+    acc = db.prepare('SELECT * FROM admins WHERE email = ?').get(email);
+    db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(acc.id); // cierra sesiones con la clave anterior
+    audit('system', 'support.password', { email });
+  }
+  // Es de tipo Soporte, salvo que sea la única cuenta con acceso total (no dejar el sitio sin Dueño).
+  const otherOwner = db.prepare("SELECT 1 FROM admins WHERE role = 'owner' AND id <> ?").get(acc.id);
+  db.prepare('UPDATE admins SET protected = 1, role = ? WHERE id = ?').run(otherOwner ? 'support' : acc.role, acc.id);
+  return email;
+}
+
+module.exports = { ensureSupportAccount, requireUsersAccess, requireOwner, ROLES, checkPassword, listUsers, getUser, createUser, resetUserPassword, setUserRole, deleteUser, verifyLogin, createSession, destroySession, loadSession, requireAdmin, createAdmin, changePassword, changeEmail, validatePasswordStrength };
