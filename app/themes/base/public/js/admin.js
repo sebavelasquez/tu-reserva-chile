@@ -301,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="field"><label>Salida</label><input type="date" name="checkOut" value="${esc(pre.end || addDays(start, 1))}"></div>
         <div class="field"><label>Nombre huésped</label><input name="name" maxlength="100"></div>
         <div class="field"><label>Huéspedes</label><input type="number" name="guests" min="1" max="20" value="2"></div>
-        <div class="field"><label>Teléfono</label><input name="phone" maxlength="25"></div>
+        <div class="field"><label>Teléfono</label><input type="tel" name="phone" maxlength="25" placeholder="+56 9 1234 5678"></div>
         <div class="field"><label>Email</label><input name="email" maxlength="150"></div>
         <div class="field"><label>Monto total (CLP)</label><input type="number" name="total" min="0" value="0"></div>
         <div class="field full"><label>Notas</label><input name="notes" maxlength="1000" placeholder="Ej: pagó por transferencia el 50%"></div>
