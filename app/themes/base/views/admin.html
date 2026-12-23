@@ -40,10 +40,11 @@
         <button type="button" data-tab="bookings">Reservas</button>
         <button type="button" data-tab="cabins">Alojamientos y precios</button>
         <button type="button" data-tab="site">Mi sitio</button>
-        <button type="button" data-tab="payments">Pagos</button>
+        <button type="button" data-tab="payments" data-owner>Pagos</button>
         <button type="button" data-tab="rates">Temporadas</button>
         <button type="button" data-tab="extras">Extras y promos</button>
         <button type="button" data-tab="messages">Mensajes <span class="pill" data-unread hidden></span></button>
+        <button type="button" data-tab="users" data-owner>Usuarios</button>
         <button type="button" data-tab="settings">Ajustes</button>
       </nav>
       <div class="side__foot">
@@ -52,7 +53,7 @@
       </div>
     </aside>
     <main class="main" id="main">
-      <div class="env-banner" data-env hidden>Hay medios de pago en <strong>modo prueba</strong>: los pagos no son reales. Configúralos en <a href="#payments">Pagos</a>.</div>
+      <div class="env-banner" data-env hidden>Hay medios de pago en <strong>modo prueba</strong>: los pagos no son reales.<span data-owner> Configúralos en <a href="#payments">Pagos</a>.</span></div>
       <div data-panel></div>
     </main>
   </div>

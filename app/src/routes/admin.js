@@ -64,16 +64,20 @@ router.post('/login', loginLimiter, async (req, res) => {
   }
   const csrf = auth.createSession(res, admin.id, req.ip);
   audit(admin.email, 'login.ok', null, req.ip);
-  res.json({ email: admin.email, csrf });
+  res.json({ email: admin.email, role: admin.role, csrf });
 });
 
 router.get('/me', (req, res) => {
   const s = auth.loadSession(req);
   if (!s) return res.status(401).json({ error: 'No autorizado' });
-  res.json({ email: s.email, csrf: s.csrf });
+  res.json({ email: s.email, role: s.role, csrf: s.csrf });
 });
 
 router.use(auth.requireAdmin);
+
+// Reservado al Dueño: credenciales de pago, reembolsos y usuarios. "Soporte" puede hacer todo lo demás.
+router.use('/payments', auth.requireOwner);
+router.use('/users', auth.requireOwner);
 
 router.post('/logout', (req, res) => {
   auth.destroySession(req, res);
@@ -97,6 +101,47 @@ router.post('/email', async (req, res) => {
   if (err) return res.status(400).json({ error: err });
   audit(req.admin.email, 'email.changed', { to: p.data.email.toLowerCase().trim() }, req.ip);
   auth.destroySession(req, res);
+  res.json({ ok: true });
+});
+
+// ---------- Usuarios del panel (sólo Dueño) ----------
+// Nadie se modifica a sí mismo aquí: así siempre queda al menos un Dueño (el que está operando).
+const userLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Demasiados cambios seguidos. Espera unos minutos.' } });
+const ROLE = z.enum(auth.ROLES);
+const confirmPassword = async (req, res, next) => {
+  if (await auth.checkPassword(req.admin.id, String(req.body?.current ?? '').slice(0, 200))) return next();
+  res.status(400).json({ error: 'Tu contraseña no es correcta.' });
+};
+const targetUser = (req, res, next) => {
+  req.target = auth.getUser(Number(req.params.id));
+  if (!req.target) return res.status(404).json({ error: 'Ese usuario ya no existe.' });
+  if (req.target.id === req.admin.id) return res.status(400).json({ error: 'No puedes modificar tu propio usuario aquí. Tu email y contraseña se cambian en Ajustes.' });
+  next();
+};
+router.get('/users', (req, res) => res.json(auth.listUsers().map((u) => ({ ...u, me: u.id === req.admin.id }))));
+router.post('/users', userLimiter, confirmPassword, async (req, res) => {
+  const role = ROLE.safeParse(req.body.role);
+  if (!role.success) return res.status(400).json({ error: 'Elige un tipo de usuario.' });
+  const r = await auth.createUser(req.body.email ?? '', role.data);
+  if (r.error) return res.status(400).json({ error: r.error });
+  audit(req.admin.email, 'user.create', { email: r.email, role: role.data }, req.ip);
+  res.json({ ok: true, ...r });
+});
+router.post('/users/:id/role', userLimiter, confirmPassword, targetUser, (req, res) => {
+  const role = ROLE.safeParse(req.body.role);
+  if (!role.success) return res.status(400).json({ error: 'Elige un tipo de usuario.' });
+  auth.setUserRole(req.target.id, role.data);
+  audit(req.admin.email, 'user.role', { email: req.target.email, from: req.target.role, to: role.data }, req.ip);
+  res.json({ ok: true });
+});
+router.post('/users/:id/reset', userLimiter, confirmPassword, targetUser, async (req, res) => {
+  const temp = await auth.resetUserPassword(req.target.id);
+  audit(req.admin.email, 'user.password.reset', { email: req.target.email }, req.ip);
+  res.json({ ok: true, email: req.target.email, tempPassword: temp });
+});
+router.post('/users/:id/delete', userLimiter, confirmPassword, targetUser, (req, res) => {
+  auth.deleteUser(req.target.id);
+  audit(req.admin.email, 'user.delete', { email: req.target.email, role: req.target.role }, req.ip);
   res.json({ ok: true });
 });
 
@@ -204,7 +249,7 @@ router.post('/bookings/:id/confirm-payment', (req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/bookings/:id/refund', async (req, res) => {
+router.post('/bookings/:id/refund', auth.requireOwner, async (req, res) => {
   const p = z.object({ amount: z.coerce.number().int().positive() }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'Monto inválido' });
   const b = db.prepare('SELECT * FROM bookings WHERE id = ?').get(Number(req.params.id));

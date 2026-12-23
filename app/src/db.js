@@ -188,6 +188,7 @@ function tenantDb(slug) {
   addColumn(d, 'bookings', 'payment_method', "TEXT NOT NULL DEFAULT 'webpay'");
   addColumn(d, 'bookings', 'mp_payment_id', 'TEXT');
   addColumn(d, 'cabins', 'ical_token', 'TEXT');
+  addColumn(d, 'admins', 'role', "TEXT NOT NULL DEFAULT 'owner'"); // owner (todo) | support (sin pagos, reembolsos ni usuarios)
   cache.set(slug, d);
   return d;
 }

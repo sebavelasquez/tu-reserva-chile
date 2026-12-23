@@ -50,6 +50,7 @@ body.admin { background: var(--cloud); }
 .card h2 { font-size: 18px; margin-bottom: 12px; }
 .table-wrap { overflow-x: auto; }
 table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.t--users td:first-child { overflow-wrap: anywhere; } /* emails largos: el botón "Administrar" cabe en el celular */
 .t th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--graphite); padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .t td { padding: 12px 10px; border-bottom: 1px solid var(--mist); vertical-align: top; }
 .t tr[data-row] { cursor: pointer; }

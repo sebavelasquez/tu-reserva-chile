@@ -39,7 +39,7 @@ function destroySession(req, res) {
 function loadSession(req) {
   const token = req.cookies?.[COOKIE];
   if (!token || typeof token !== 'string' || token.length > 100) return null;
-  const s = db.prepare(`SELECT s.*, a.email FROM sessions s JOIN admins a ON a.id = s.admin_id
+  const s = db.prepare(`SELECT s.*, a.email, a.role FROM sessions s JOIN admins a ON a.id = s.admin_id
                         WHERE s.id_hash = ? AND s.expires_at > ?`).get(sha256(token), new Date().toISOString());
   return s || null;
 }
@@ -56,7 +56,13 @@ function requireAdmin(req, res, next) {
       return res.status(403).json({ error: 'Token CSRF inválido. Recarga la página.' });
     }
   }
-  req.admin = { id: s.admin_id, email: s.email, csrf: s.csrf };
+  req.admin = { id: s.admin_id, email: s.email, role: s.role, csrf: s.csrf };
+  next();
+}
+
+/** Middleware (después de requireAdmin): sólo el Dueño. El rol se lee en cada petición: un cambio rige al instante. */
+function requireOwner(req, res, next) {
+  if (req.admin.role !== 'owner') return res.status(403).json({ error: 'Sólo un usuario Dueño puede hacer esto.' });
   next();
 }
 
@@ -102,4 +108,37 @@ async function changeEmail(adminId, current, nextEmail) {
   return null;
 }
 
-module.exports = { verifyLogin, createSession, destroySession, loadSession, requireAdmin, createAdmin, changePassword, changeEmail, validatePasswordStrength };
+// ---------- Usuarios del panel ----------
+const ROLES = ['owner', 'support'];
+const tempPassword = () => `${crypto.randomBytes(9).toString('base64url')}-Tr9`;
+const checkPassword = async (adminId, pw) => {
+  const a = db.prepare('SELECT password_hash FROM admins WHERE id = ?').get(adminId);
+  return Boolean(a) && bcrypt.compare(String(pw), a.password_hash);
+};
+const listUsers = () => db.prepare('SELECT id, email, role, created_at FROM admins ORDER BY id').all();
+const getUser = (id) => db.prepare('SELECT id, email, role FROM admins WHERE id = ?').get(id);
+
+/** Crea un usuario con contraseña temporal (se devuelve UNA vez, no queda guardada en claro). */
+async function createUser(rawEmail, role) {
+  const email = String(rawEmail).toLowerCase().trim();
+  if (email.length > 150 || !EMAIL_RE.test(email)) return { error: 'Escribe un email válido.' };
+  const temp = tempPassword();
+  const hash = await bcrypt.hash(temp, 12);
+  const r = db.prepare('INSERT INTO admins (email, password_hash, role) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').run(email, hash, role);
+  if (!r.changes) return { error: 'Ese email ya lo usa otro usuario del panel.' };
+  return { email, tempPassword: temp };
+}
+
+/** Nueva contraseña temporal y cierre de las sesiones de ese usuario. */
+async function resetUserPassword(id) {
+  const temp = tempPassword();
+  const hash = await bcrypt.hash(temp, 12);
+  db.prepare('UPDATE admins SET password_hash = ? WHERE id = ?').run(hash, id);
+  db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(id);
+  return temp;
+}
+
+const setUserRole = (id, role) => db.prepare('UPDATE admins SET role = ? WHERE id = ?').run(role, id);
+const deleteUser = (id) => db.prepare('DELETE FROM admins WHERE id = ?').run(id); // sus sesiones se borran en cascada
+
+module.exports = { requireOwner, ROLES, checkPassword, listUsers, getUser, createUser, resetUserPassword, setUserRole, deleteUser, verifyLogin, createSession, destroySession, loadSession, requireAdmin, createAdmin, changePassword, changeEmail, validatePasswordStrength };

@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const { $, $$, esc, clp, todayStr, addDays, diffDays, parse, fmtShort } = window.CC;
   let csrf = '';
   let me = '';
+  let role = 'support'; // 'owner' = Dueño (todo) · 'support' = Soporte (sin pagos, reembolsos ni usuarios). El servidor es quien lo exige.
   const panel = $('[data-panel]');
 
   // ---------- API con CSRF ----------
@@ -84,7 +85,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function showApp() {
     $('[data-view="login"]').hidden = true;
     $('[data-view="app"]').hidden = false;
-    $('[data-me]').textContent = me;
+    $('[data-me]').innerHTML = esc(me) + (role === 'owner' ? '' : '<br>Usuario Soporte');
+    $$('[data-owner]').forEach((b) => { b.hidden = role !== 'owner'; });
     go(location.hash.slice(1) || 'dashboard');
   }
   $('[data-login]').addEventListener('submit', async (e) => {
@@ -94,7 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.classList.add('is-loading');
     try {
       const r = await api('/login', { method: 'POST', body: { email: f.email.value, password: f.password.value } });
-      csrf = r.csrf; me = r.email; f.reset(); showApp();
+      csrf = r.csrf; me = r.email; role = r.role; f.reset(); showApp();
     } catch (err) {
       $('[data-login-status]').innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`;
     } finally { btn.classList.remove('is-loading'); }
@@ -102,9 +104,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $('[data-logout]').addEventListener('click', async () => { try { await api('/logout', { method: 'POST' }); } catch { /* */ } csrf = ''; showLogin(); });
 
   // ---------- Navegación ----------
-  const VIEWS = { dashboard, calendar, channels, bookings, cabins, site, payments, rates, extras, messages, settings };
+  const VIEWS = { dashboard, calendar, channels, bookings, cabins, site, payments, rates, extras, messages, users, settings };
+  const OWNER_TABS = ['payments', 'users'];
   function go(tab) {
-    if (!VIEWS[tab]) tab = 'dashboard';
+    if (!VIEWS[tab] || (role !== 'owner' && OWNER_TABS.includes(tab))) tab = 'dashboard';
     $$('[data-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
     history.replaceState(null, '', '#' + tab);
     panel.onclick = null; // cada vista registra sus propios clics
@@ -184,7 +187,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } });
     }
     const canRefund = ['paid', 'cancelled', 'failed'].includes(b.status) && ((b.payment_method === 'webpay' && b.webpay_token && (b.webpay_auth_code || b.webpay_status === 'NEEDS_MANUAL_REFUND')) || (b.payment_method === 'mercadopago' && b.mp_payment_id));
-    if (canRefund) {
+    if (canRefund && role === 'owner') {
       btns.push({ label: `Reembolsar por ${PAY[b.payment_method]}`, onClick: async () => {
         const amount = prompt(`Monto a reembolsar (máximo ${b.total}):`, String(b.total));
         if (!amount) return true;
@@ -1006,6 +1009,54 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ---------- Usuarios (sólo Dueño) ----------
+  const ROLE_NAME = { owner: 'Dueño', support: 'Soporte' };
+  async function users() {
+    const list = await api('/users');
+    panel.innerHTML = `<div class="ph"><div><h1>Usuarios</h1><p>Quiénes pueden entrar a este panel. Cada persona usa su propio email y contraseña, y sus cambios quedan en Ajustes → Actividad reciente.</p></div>
+      <div class="ph__actions"><button class="btn btn--primary" data-act="new">Agregar usuario</button></div></div>
+      <div class="card"><div class="table-wrap"><table class="t t--users"><thead><tr><th>Usuario</th><th></th></tr></thead><tbody>
+        ${list.map((u) => `<tr><td>${esc(u.email)}${u.me ? ' <span class="muted">(tú)</span>' : ''}<br><span class="st ${u.role === 'owner' ? 'st--paid' : 'st--manual'}">${esc(ROLE_NAME[u.role] || u.role)}</span></td>
+          <td>${u.me ? '' : `<button type="button" class="btn btn--outline btn--sm" data-user="${u.id}" aria-label="Administrar ${esc(u.email)}">Administrar</button>`}</td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div class="card"><h2>Tipos de usuario</h2><dl class="dl"><dt>Dueño</dt><dd>Puede hacer todo.</dd>
+        <dt>Soporte</dt><dd>Edita el sitio, precios, fotos, calendario y reservas. No ve ni cambia los medios de pago, no hace reembolsos y no administra usuarios.</dd></dl></div>`;
+
+    const passField = '<div class="field full"><label for="u-current">Tu contraseña (para confirmar)</label><input id="u-current" type="password" name="current" autocomplete="current-password"></div>';
+    const roleField = (r) => `<div class="field full"><label for="u-role">Tipo de usuario</label><select id="u-role" name="role">
+      <option value="support" ${r === 'support' ? 'selected' : ''}>Soporte: edita todo, menos pagos, reembolsos y usuarios</option>
+      <option value="owner" ${r === 'owner' ? 'selected' : ''}>Dueño: acceso a todo</option></select></div>`;
+    // La contraseña temporal se muestra una sola vez.
+    const showTemp = (r) => openModal('Contraseña temporal', `<p>Entrégale estos datos a la persona. <strong>La contraseña no se volverá a mostrar.</strong></p>
+      <dl class="dl"><dt>Panel</dt><dd>${esc(location.origin)}/admin</dd><dt>Email</dt><dd>${esc(r.email)}</dd><dt>Contraseña</dt><dd><code>${esc(r.tempPassword)}</code></dd></dl>
+      <p class="muted">Al entrar, debería cambiarla en Ajustes → Cambiar contraseña.</p>`, [{ label: 'Listo', cls: 'btn--primary' }]);
+
+    $('[data-act="new"]').addEventListener('click', () => openModal('Agregar usuario', `<div class="grid2">
+      <div class="field full"><label for="u-email">Email</label><input id="u-email" type="email" name="email" maxlength="150" autocomplete="off"></div>${roleField('support')}${passField}</div>`, [
+      { label: 'Cancelar' },
+      { label: 'Agregar', cls: 'btn--primary', onClick: async () => {
+        const r = await api('/users', { method: 'POST', body: { email: val('email'), role: val('role'), current: $('#u-current').value } });
+        modal.close(); users(); showTemp(r); return true;
+      } },
+    ]));
+
+    $$('[data-user]', panel).forEach((b) => b.addEventListener('click', () => {
+      const u = list.find((x) => x.id === Number(b.dataset.user));
+      const act = (path, extra = {}) => api(`/users/${u.id}/${path}`, { method: 'POST', body: { current: $('#u-current').value, ...extra } });
+      openModal(u.email, `<div class="grid2">${roleField(u.role)}${passField}</div>`, [
+        { label: 'Eliminar', cls: 'btn--danger', onClick: async () => {
+          if (!confirm(`¿Eliminar a ${u.email}? No podrá volver a entrar al panel.`)) return true;
+          await act('delete'); toast('Usuario eliminado'); users();
+        } },
+        { label: 'Nueva contraseña', onClick: async () => {
+          if (!confirm(`¿Crear una contraseña nueva para ${u.email}? La actual dejará de funcionar.`)) return true;
+          const r = await act('reset'); modal.close(); showTemp(r); return true;
+        } },
+        { label: 'Guardar tipo', cls: 'btn--primary', onClick: async () => { await act('role', { role: val('role') }); toast('Usuario actualizado'); users(); } },
+      ]);
+    }));
+  }
+
   async function settings() {
     const s = await api('/settings');
     panel.innerHTML = `<div class="ph"><div><h1>Ajustes</h1></div></div>
@@ -1022,7 +1073,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="field full"><label>Nota para quien reserva ${info('Aparece al momento de reservar. Úsala para avisos como mascotas, niños, horarios o cómo llegar.')}</label><textarea name="booking_note" rows="3">${esc(s.booking_note)}</textarea></div>
       </div><div class="ph__actions"><button class="btn btn--primary" type="submit">Guardar ajustes</button>
         <button class="btn btn--outline" type="button" data-test-mail>Enviar correo de prueba</button></div>
-        <p class="muted">Los métodos de pago se configuran en la pestaña <a href="#payments">Pagos</a>.</p></form>
+        ${role === 'owner' ? '<p class="muted">Los métodos de pago se configuran en la pestaña <a href="#payments">Pagos</a>.</p>' : ''}</form>
       <form class="card" data-pass><h2>Cambiar contraseña</h2><div class="grid3">
         <div class="field"><label>Contraseña actual</label><input type="password" name="current" autocomplete="current-password"></div>
         <div class="field"><label>Nueva contraseña</label><input type="password" name="next" autocomplete="new-password" minlength="12"></div>
@@ -1061,6 +1112,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---------- Inicio ----------
   (async () => {
-    try { const r = await api('/me'); csrf = r.csrf; me = r.email; showApp(); } catch { showLogin(); }
+    try { const r = await api('/me'); csrf = r.csrf; me = r.email; role = r.role; showApp(); } catch { showLogin(); }
   })();
 });

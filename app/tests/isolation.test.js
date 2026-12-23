@@ -380,3 +380,67 @@ test('buscador general: tacha sólo las noches sin ningún alojamiento libre', a
   const c = await req('cabanasconguillio.com', 'GET', `/api/occupied?from=${addDays(d, -1)}&to=${addDays(d, 5)}`);
   assert.deepEqual(c.json.occupied, []);
 });
+
+test('usuarios: Soporte edita el sitio pero no ve pagos, reembolsos ni usuarios', async () => {
+  const H = 'hostaldemo.cl';
+  const owner = await loginDemo();
+  const login = async (email, password) => {
+    const l = await req(H, 'POST', '/api/admin/login', { body: { email, password } });
+    return { status: l.status, role: l.json.role, s: l.status === 200 ? { cookie: l.headers['set-cookie'][0].split(';')[0], csrf: l.json.csrf } : null };
+  };
+  const post = (s, p, body) => req(H, 'POST', '/api/admin' + p, { ...s, body });
+
+  // Crear: exige la contraseña del dueño, un tipo válido y un email libre
+  assert.equal((await post(owner, '/users', { email: 'soporte@demo.test', role: 'support', current: 'mala' })).status, 400);
+  assert.equal((await post(owner, '/users', { email: 'soporte@demo.test', role: 'root', current: PW })).status, 400);
+  assert.match((await post(owner, '/users', { email: 'ADMIN@demo.test', role: 'support', current: PW })).json.error, /otro usuario/);
+  const made = await post(owner, '/users', { email: ' Soporte@demo.test', role: 'support', current: PW });
+  assert.equal(made.status, 200);
+  const sup = await login('soporte@demo.test', made.json.tempPassword);
+  assert.equal(sup.role, 'support');
+
+  // Soporte: puede trabajar en el sitio…
+  for (const p of ['/dashboard', '/bookings', '/content', '/settings', '/cabins']) assert.equal((await req(H, 'GET', '/api/admin' + p, sup.s)).status, 200, p);
+  // …pero no tocar el dinero ni los usuarios (tampoco subirse de tipo)
+  const list = (await req(H, 'GET', '/api/admin/users', owner)).json;
+  assert.ok(list.every((u) => !('password_hash' in u)));
+  const supId = list.find((u) => u.email === 'soporte@demo.test').id;
+  const ownerId = list.find((u) => u.me).id;
+  for (const p of ['/payments', '/PAYMENTS/', '/users']) assert.equal((await req(H, 'GET', '/api/admin' + p, sup.s)).status, 403, p);
+  assert.equal((await req(H, 'PUT', '/api/admin/payments', { ...sup.s, body: {} })).status, 403);
+  for (const p of ['/payments/test-mp', '/bookings/1/refund', '/users', `/users/${supId}/role`, `/users/${ownerId}/reset`, `/users/${ownerId}/delete`]) {
+    assert.equal((await post(sup.s, p, { role: 'owner', amount: 1, current: made.json.tempPassword })).status, 403, p);
+  }
+
+  // El dueño no puede modificarse a sí mismo: nunca queda un panel sin dueño
+  for (const a of ['role', 'reset', 'delete']) assert.equal((await post(owner, `/users/${ownerId}/${a}`, { role: 'support', current: PW })).status, 400, a);
+
+  // Cambio de tipo rige al instante, en la sesión abierta
+  assert.equal((await post(owner, `/users/${supId}/role`, { role: 'owner', current: PW })).status, 200);
+  assert.equal((await req(H, 'GET', '/api/admin/payments', sup.s)).status, 200);
+  await post(owner, `/users/${supId}/role`, { role: 'support', current: PW });
+  assert.equal((await req(H, 'GET', '/api/admin/payments', sup.s)).status, 403);
+
+  // Contraseña nueva: cierra la sesión y anula la anterior
+  const reset = await post(owner, `/users/${supId}/reset`, { current: PW });
+  assert.equal((await req(H, 'GET', '/api/admin/dashboard', sup.s)).status, 401);
+  assert.equal((await login('soporte@demo.test', made.json.tempPassword)).status, 401);
+  const again = await login('soporte@demo.test', reset.json.tempPassword);
+  assert.equal(again.status, 200);
+
+  // Eliminar corta el acceso; la auditoría no guarda contraseñas
+  assert.equal((await post(owner, `/users/${supId}/delete`, { current: PW })).status, 200);
+  assert.equal((await req(H, 'GET', '/api/admin/dashboard', again.s)).status, 401);
+  const log = JSON.stringify((await req(H, 'GET', '/api/admin/audit', owner)).json);
+  assert.match(log, /user\.create/);
+  assert.ok(!log.includes(made.json.tempPassword) && !log.includes(reset.json.tempPassword));
+});
+
+test('usuarios: en una base anterior, los administradores existentes quedan como Dueño', () => {
+  const { openDatabase, tenantDb, tenantDbFile, closeTenant } = require('../src/db');
+  const old = openDatabase(tenantDbFile('base-antigua'));
+  old.exec("CREATE TABLE admins (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))); INSERT INTO admins (email, password_hash) VALUES ('viejo@demo.test', 'x')");
+  old.close();
+  assert.equal(tenantDb('base-antigua').prepare('SELECT role FROM admins').get().role, 'owner');
+  closeTenant('base-antigua');
+});
