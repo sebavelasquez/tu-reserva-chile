@@ -1,6 +1,8 @@
 'use strict';
 // Correos de cada cliente: se envían desde el SMTP de la plataforma, pero con el NOMBRE del
 // cliente como remitente, "responder a" su email y los colores de su marca.
+const fs = require('node:fs');
+const path = require('node:path');
 const nodemailer = require('nodemailer');
 const config = require('./config');
 const { currentTenant, hasTenant } = require('./tenancy');
@@ -38,12 +40,37 @@ function brand() {
   } catch { return { dark: '#002e5d', primary: '#397dcf' }; }
 }
 
-/** Plantilla común: cabecera con el nombre del cliente en su color, cuerpo y pie. */
+/** '2027-03-09' → 'martes 9 de marzo de 2027' */
+const fmtDate = (d) => new Intl.DateTimeFormat('es-CL', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  .format(new Date(`${d}T00:00:00Z`)).replace(',', '');
+
+const PAY_LABELS = { transfer: 'Transferencia bancaria', mercadopago: 'Mercado Pago', webpay: 'Webpay' };
+
+const button = (href, label) => `<p style="margin:16px 0"><a href="${esc(href)}" style="display:inline-block;background:${brand().dark};color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">${esc(label)}</a></p>`;
+
+/**
+ * Logo del cliente (Mi sitio) como adjunto incrustado, o null. Va dentro del correo para que se vea sin
+ * "mostrar imágenes" ni depender del dominio. Sólo PNG o JPG: Outlook no muestra WebP, AVIF ni SVG.
+ */
+function logoAttachment() {
+  try {
+    const t = currentTenant();
+    const url = getContent().brand.logo;
+    if (!/^\/[^?#]+\.(png|jpe?g)$/i.test(url || '')) return null;
+    const uploaded = url.startsWith('/uploads/');
+    const base = uploaded ? path.join(config.dataDir, 'uploads', t.slug) : path.join(t.siteDir, 'public');
+    const file = path.resolve(base, `.${uploaded ? url.slice('/uploads'.length) : url}`);
+    if (!file.startsWith(base + path.sep) || fs.statSync(file).size > 300 * 1024) return null;
+    return { filename: `logo${path.extname(file).toLowerCase()}`, path: file, cid: 'logo', contentDisposition: 'inline' };
+  } catch { return null; } // sin cliente en contexto o sin archivo: queda sólo el nombre
+}
+
+/** Plantilla común: cabecera con el logo y el nombre del cliente en su color, cuerpo y pie. */
 function layout(title, body, settings) {
   const b = brand();
   return `<div style="background:#f6f6f6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#2f2e2e">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e5e5">
-    <div style="background:${b.dark};color:#ffffff;padding:18px 24px;font-size:18px;font-weight:bold">${esc(siteName())}</div>
+    <div style="background:${b.dark};color:#ffffff;padding:18px 24px;font-size:18px;font-weight:bold">${logoAttachment() ? '<img src="cid:logo" alt="" width="60" style="display:inline-block;width:60px;height:auto;vertical-align:middle;background:#ffffff;border-radius:10px;margin-right:14px">' : ''}<span style="vertical-align:middle">${esc(siteName())}</span></div>
     <div style="padding:24px">
       <h2 style="margin:0 0 12px;color:${b.dark};font-size:22px">${esc(title)}</h2>
       ${body}
@@ -76,7 +103,8 @@ async function send(to, subject, html, settings, { replyTo: replyToOverride } = 
   const replyTo = EMAIL_RE.test(replyToOverride || '') ? replyToOverride
     : settings && EMAIL_RE.test(settings.email || '') ? settings.email : undefined;
   try {
-    await transporter.sendMail({ from: fromHeader(), replyTo, to, subject, html, text: htmlToText(html) });
+    const logo = html.includes('cid:logo') ? logoAttachment() : null;
+    await transporter.sendMail({ from: fromHeader(), replyTo, to, subject, html, text: htmlToText(html), ...(logo ? { attachments: [logo] } : {}) });
     return { ok: true };
   } catch (e) {
     console.error('[mail] error enviando correo:', e.message);
@@ -89,10 +117,10 @@ function bookingTable(b, cabinName, extras, settings, totalLabel = 'Total pagado
   return `<table width="100%" cellpadding="8" style="border-collapse:collapse;border:1px solid #e5e5e5;font-size:14px">
     <tr><td><b>Código</b></td><td align="right"><b>${esc(b.code)}</b></td></tr>
     <tr><td>Alojamiento</td><td align="right">${esc(cabinName)}</td></tr>
-    <tr><td>Llegada</td><td align="right">${esc(b.check_in)} desde las ${esc(settings.check_in_time)}</td></tr>
-    <tr><td>Salida</td><td align="right">${esc(b.check_out)} hasta las ${esc(settings.check_out_time)}</td></tr>
+    <tr><td>Llegada</td><td align="right">${fmtDate(b.check_in)}<br>desde las ${esc(settings.check_in_time)}</td></tr>
+    <tr><td>Salida</td><td align="right">${fmtDate(b.check_out)}<br>hasta las ${esc(settings.check_out_time)}</td></tr>
     <tr><td>Huéspedes</td><td align="right">${b.guests}</td></tr>
-    <tr><td>Alojamiento (${b.nights} noches)</td><td align="right">${clp(b.lodging_total)}</td></tr>
+    <tr><td style="white-space:nowrap">Alojamiento (${b.nights} ${b.nights === 1 ? 'noche' : 'noches'})</td><td align="right">${clp(b.lodging_total)}</td></tr>
     ${rows}
     <tr><td><b>${esc(totalLabel)}</b></td><td align="right"><b>${clp(b.total)}</b></td></tr>
   </table>`;
@@ -104,7 +132,7 @@ function guideBlock(siteUrl) {
   if (!g || !siteUrl) return '';
   return `${g.tips.length ? `<h3 style="margin:22px 0 8px;font-size:17px;color:${brand().dark}">Antes de tu llegada</h3>
       <ul style="margin:0 0 16px;padding-left:20px">${g.tips.map((t) => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}</ul>` : ''}
-      <p style="margin:16px 0"><a href="${esc(siteUrl + g.path)}" style="display:inline-block;background:${brand().dark};color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">Ver la guía de tu estadía</a></p>
+      ${button(siteUrl + g.path, 'Ver la guía de tu estadía')}
       <p style="color:#777;font-size:13px">Si el botón no abre, copia esta dirección: ${esc(siteUrl + g.path)}</p>`;
 }
 
@@ -115,16 +143,19 @@ async function sendBookingConfirmation(b, cabinName, extras, settings, siteUrl =
       <p style="margin-top:16px">¿Dudas? Responde este correo${settings.phone ? ` o escríbenos por WhatsApp al ${esc(settings.phone)}` : ''}.</p>`, settings), settings);
   // Aviso al dueño: "Responder" le escribe directo al huésped
   await send(ownerOf(settings), `Nueva reserva ${b.code} · ${cabinName}`,
-    layout('Nueva reserva pagada', `${table}<p style="margin-top:16px">Pago: ${esc(b.payment_method)} · País: ${esc(b.guest_country || '—')}<br>Huésped: ${esc(b.guest_name)} · ${esc(b.guest_phone)} · ${esc(b.guest_email)}${b.notes ? `<br>Notas: ${esc(b.notes)}` : ''}</p>
+    layout('Nueva reserva pagada', `${table}<p style="margin-top:16px">Pago: ${esc(PAY_LABELS[b.payment_method] || b.payment_method)} · País: ${esc(b.guest_country || '—')}<br>Huésped: ${esc(b.guest_name)} · ${esc(b.guest_phone)} · ${esc(b.guest_email)}${b.notes ? `<br>Notas: ${esc(b.notes)}` : ''}</p>
       <p style="color:#777;font-size:13px">Si respondes este correo, le escribes directamente al huésped.</p>`, settings), settings, { replyTo: b.guest_email });
 }
 
 async function sendTransferInstructions(b, cabinName, settings, extras = []) {
   const until = new Date(b.expires_at).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'full', timeStyle: 'short' }).replace(/\.$/, ''); // "p. m." sin punto final (sigue un punto en la frase)
-  const body = `<p>Hola ${esc(b.guest_name)}, tus fechas en <b>${esc(cabinName)}</b> (${esc(b.check_in)} al ${esc(b.check_out)}) quedan reservadas hasta el <b>${esc(until)}</b>.</p>
+  const body = `<p>Hola ${esc(b.guest_name)}, tus fechas en <b>${esc(cabinName)}</b> quedan reservadas hasta el <b>${esc(until)}</b>.</p>
   <p>Para confirmar, transfiere <b>${clp(b.total)}</b> indicando el código <b>${esc(b.code)}</b>:</p>
   <div style="background:#f6f6f6;padding:12px 14px;border-radius:8px;white-space:pre-line">${esc(settings.transfer_info)}</div>
-  <p>Luego envía el comprobante respondiendo este correo${settings.phone ? ` o por WhatsApp al ${esc(settings.phone)}` : ''}. Si no recibimos el pago a tiempo, las fechas se liberan automáticamente.</p>`;
+  <p>Luego envía el comprobante respondiendo este correo${settings.phone ? ` o por WhatsApp al ${esc(settings.phone)}` : ''}. Si no recibimos el pago a tiempo, las fechas se liberan automáticamente.</p>
+  ${settings.whatsapp ? button(`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(`Hola, soy ${b.guest_name}. Te envío el comprobante de la reserva ${b.code}.`)}`, 'Enviar comprobante por WhatsApp') : ''}
+  <h3 style="margin:22px 0 8px;font-size:17px;color:${brand().dark}">Tu reserva</h3>
+  ${bookingTable(b, cabinName, extras, settings, 'Total a transferir')}`;
   await send(b.guest_email, `Reserva ${b.code}: datos para transferir · ${siteName()}`, layout('Recibimos tu reserva', body, settings), settings);
   // Aviso al dueño: un resumen SIN los datos bancarios ni la instrucción de transferir (eso, repetido
   // en un correo al propio dueño, se parece a una estafa y los filtros lo mandan a spam).
