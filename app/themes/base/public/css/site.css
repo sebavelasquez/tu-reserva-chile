@@ -394,6 +394,8 @@ p { margin: 0 0 1em; }
 .footer-links a { color: var(--blue); }
 .pay-badge { display: inline-flex; gap: 6px; align-items: baseline; }
 .pay-badge strong { color: #d5006c; font-weight: 800; }
+.pay-badge--mp { align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.pay-badge--mp img { height: 28px; width: auto; }
 .sercotec { margin-top: 18px; border-radius: 8px; opacity: .9; }
 .socials { display: flex; gap: 10px; }
 .socials a { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; background: #fff; transition: background .2s, border-color .2s; }

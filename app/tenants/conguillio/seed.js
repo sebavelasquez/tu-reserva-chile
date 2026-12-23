@@ -108,7 +108,7 @@ const SETTINGS = {
   phone: '+56 9 7358 2671',
   email: 'cabanasconguillio@gmail.com',
   address: 'Ruta Melipeuco – Conguillío, Km 4, Melipeuco, Región de La Araucanía',
-  pay_webpay: '1',
+  pay_webpay: '0',
   pay_mercadopago: '1',
   pay_transfer: '1',
   transfer_hours: '24',

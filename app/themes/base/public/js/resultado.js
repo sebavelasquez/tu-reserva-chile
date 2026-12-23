@@ -92,7 +92,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   if (b.status === 'cancelled') return fail('Pago cancelado', 'No se completó el pago, así que no se hizo ningún cargo. Las fechas quedaron liberadas.');
   if (b.status === 'expired') return fail('La reserva expiró', 'No recibimos el pago dentro del plazo y las fechas se liberaron. Puedes reservar nuevamente.');
-  if (b.status === 'pending') return fail('Pago en proceso', 'Aún no recibimos la confirmación de Webpay. Si ya pagaste, escríbenos con el código ' + esc(b.code) + '.');
+  if (b.status === 'pending') return fail('Pago en proceso', 'Aún no recibimos la confirmación del pago. Si ya pagaste, escríbenos con el código ' + esc(b.code) + '.');
   if (b.status === 'refunded') return fail('Pago reversado', 'Esta reserva fue reembolsada.');
   return fail('El pago no se completó', 'El medio de pago rechazó la transacción o expiró el tiempo. No se realizó ningún cargo. Puedes intentarlo nuevamente.');
 });
