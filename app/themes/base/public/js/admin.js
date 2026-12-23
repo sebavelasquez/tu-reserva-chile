@@ -967,7 +967,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="field full"><label>Access Token de producción ${info('Es una clave larga que empieza con APP_USR-. Se copia desde Mercado Pago (Tus integraciones → Credenciales de producción). Se guarda cifrada y nadie más la ve.')}</label><input name="mp_access_token" type="password" maxlength="240" placeholder="${st.mercadopago.token ? esc(st.mercadopago.token) + ' (guardado)' : 'APP_USR-…'}" autocomplete="new-password"></div>
           </div>
           <p class="muted">En tu cuenta de Mercado Pago: <em>Tus integraciones → Crear aplicación → Credenciales de producción → Access Token</em>.</p>
-          <div class="ph__actions"><button type="button" class="btn btn--outline btn--sm" data-test-mp ${st.mercadopago.token ? '' : 'disabled'}>Probar conexión</button>
+          <div class="ph__actions"><button type="button" class="btn btn--outline btn--sm" data-test-mp>Probar conexión</button>
           ${st.mercadopago.token ? '<label class="chk"><input type="checkbox" name="clear_mercadopago"> Borrar token guardado</label>' : ''}</div>
           <div data-mp-result></div>
         </div>
@@ -983,10 +983,12 @@ document.addEventListener('DOMContentLoaded', () => {
       </form>`;
     const form = $('[data-pay]');
     $('[data-test-mp]')?.addEventListener('click', async (e) => {
+      const token = form.elements.mp_access_token.value.trim(); // vacío = probar el guardado
+      $('[data-mp-result]').innerHTML = '';
       e.target.classList.add('is-loading');
       try {
-        const r = await api('/payments/test-mp', { method: 'POST', body: {} });
-        $('[data-mp-result]').innerHTML = `<div class="alert ${r.chile ? 'alert--ok' : 'alert--error'}">Conectado a la cuenta <strong>${esc(r.account)}</strong>${r.chile ? ' (Chile).' : ` — atención: la cuenta es de ${esc(r.country)}, no de Chile.`}</div>`;
+        const r = await api('/payments/test-mp', { method: 'POST', body: { token } });
+        $('[data-mp-result]').innerHTML = `<div class="alert ${r.chile ? 'alert--ok' : 'alert--error'}">Conectado a la cuenta <strong>${esc(r.account)}</strong>${r.chile ? ' (Chile).' : ` — atención: la cuenta es de ${esc(r.country)}, no de Chile.`}${token ? ' Falta guardarlo: presiona <strong>Guardar pagos</strong>.' : ''}</div>`;
       } catch (err) { $('[data-mp-result]').innerHTML = `<div class="alert alert--error">${esc(err.message)}</div>`; } finally { e.target.classList.remove('is-loading'); }
     });
     form.addEventListener('submit', async (e) => {

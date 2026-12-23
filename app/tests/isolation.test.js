@@ -444,3 +444,28 @@ test('usuarios: en una base anterior, los administradores existentes quedan como
   assert.equal(tenantDb('base-antigua').prepare('SELECT role FROM admins').get().role, 'owner');
   closeTenant('base-antigua');
 });
+
+test('Mercado Pago: "Probar conexión" sirve con el token recién escrito, sin guardarlo', async () => {
+  const H = 'cabanasconguillio.com';
+  const l = await req(H, 'POST', '/api/admin/login', { body: { email: 'admin@conguillio.test', password: PW } });
+  const s = { cookie: l.headers['set-cookie'][0].split(';')[0], csrf: l.json.csrf };
+  const probar = (token) => req(H, 'POST', '/api/admin/payments/test-mp', { ...s, body: { token } });
+  const realFetch = global.fetch;
+  const seen = [];
+  let reply = () => new Response(JSON.stringify({ nickname: 'JOEL', site_id: 'MLC' }));
+  global.fetch = async (url, o) => { seen.push(o.headers.Authorization); return reply(); };
+  try {
+    assert.match((await probar('')).json.error, /Pega primero/);
+    assert.match((await probar('cualquier-cosa')).json.error, /^Access Token de Mercado Pago inválido/);
+    assert.equal(seen.length, 0, 'no se llama a Mercado Pago sin un token con buen formato');
+    const tk = 'APP_USR-1234567890123456-abcdef';
+    const ok = await probar(tk);
+    assert.deepEqual([ok.status, ok.json.account, ok.json.chile], [200, 'JOEL', true]);
+    assert.deepEqual(seen, [`Bearer ${tk}`]);
+    assert.equal((await req(H, 'GET', '/api/admin/payments', { cookie: s.cookie })).json.mercadopago.token, '', 'probar no guarda');
+    reply = () => new Response(JSON.stringify({ message: 'At least one policy returned UNAUTHORIZED.' }), { status: 403 });
+    assert.match((await probar(tk)).json.error, /no reconoce este Access Token/);
+    reply = () => { throw new TypeError('fetch failed'); };
+    assert.equal((await probar(tk)).status, 502);
+  } finally { global.fetch = realFetch; }
+});

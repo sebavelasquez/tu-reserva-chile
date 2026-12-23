@@ -562,12 +562,13 @@ function paymentsState() {
 }
 router.get('/payments', (req, res) => res.json(paymentsState()));
 
+const MP_TOKEN = z.string().trim().regex(/^$|^(TEST|APP_USR)-[A-Za-z0-9-]{20,220}$/, 'Access Token de Mercado Pago inválido (empieza con APP_USR- o TEST-)');
 const PAYMENTS_SCHEMA = z.object({
   pay_webpay: z.boolean(), pay_mercadopago: z.boolean(), pay_transfer: z.boolean(),
   webpay_env: z.enum(['integration', 'production']),
   webpay_commerce_code: z.string().trim().regex(/^$|^\d{12}$/, 'El código de comercio de Webpay tiene 12 dígitos'),
   webpay_api_key: z.string().trim().regex(/^$|^[A-Za-z0-9]{20,128}$/, 'API Key de Webpay inválida'),
-  mp_access_token: z.string().trim().regex(/^$|^(TEST|APP_USR)-[A-Za-z0-9-]{20,220}$/, 'Access Token de Mercado Pago inválido (empieza con APP_USR- o TEST-)'),
+  mp_access_token: MP_TOKEN,
   clear: z.array(z.enum(['webpay', 'mercadopago'])).max(2).default([]),
   transfer_hours: z.coerce.number().int().min(1).max(72),
   transfer_info: z.string().trim().max(800),
@@ -613,13 +614,19 @@ router.put('/payments', (req, res) => {
 
 const testLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Demasiadas pruebas. Espera unos minutos.' } });
 router.post('/payments/test-mp', testLimiter, async (req, res) => {
-  const tk = mpConfig().token;
-  if (!tk) return res.status(400).json({ error: 'Primero guarda un Access Token.' });
+  // Prueba el token recién escrito (sin guardarlo) o, si el campo está vacío, el guardado.
+  const p = z.object({ token: MP_TOKEN.default('') }).safeParse(req.body ?? {});
+  if (!p.success) return res.status(400).json({ error: p.error.issues[0].message });
+  const tk = p.data.token || mpConfig().token;
+  if (!tk) return res.status(400).json({ error: 'Pega primero tu Access Token de Mercado Pago en el campo de arriba.' });
   try {
     const me = await mercadopago.whoami(tk);
     res.json({ ok: true, account: String(me.nickname || me.email || me.id), country: me.site_id, chile: me.site_id === 'MLC' });
   } catch (e) {
-    res.status(400).json({ error: 'Mercado Pago rechazó el token: ' + e.message });
+    const [msg, code] = e.name === 'TimeoutError' || e.message === 'fetch failed' ? ['No se pudo conectar con Mercado Pago. Intenta de nuevo en unos minutos.', 502]
+      : /unauthorized|invalid.*token|policy/i.test(e.message) ? ['Mercado Pago no reconoce este Access Token. Cópialo de nuevo, completo, desde Credenciales de producción.', 400]
+        : ['Mercado Pago rechazó el token: ' + e.message, 400];
+    res.status(code).json({ error: msg });
   }
 });
 
